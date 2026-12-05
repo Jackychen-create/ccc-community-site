@@ -86,28 +86,156 @@ export function uploadRow(file, box) {
   };
 }
 
-// 直接 PUT 到 R2，回報進度、速度、剩餘時間
+// 上傳進度的文字：百分比、已傳 / 全部、剩幾分鐘
+function progressText(loaded, total, started) {
+  const p = loaded / total;
+  const secs = (Date.now() - started) / 1000;
+  const speed = secs > 1 ? loaded / secs : 0;
+  const left = speed ? (total - loaded) / speed : 0;
+  return `${Math.floor(p * 100)}%　${A.fmtBytes(loaded)} / ${A.fmtBytes(total)}${speed ? `　剩 ${left > 90 ? Math.ceil(left / 60) + " 分" : Math.ceil(left) + " 秒"}` : ""}`;
+}
 
-export function putFile(url, file, contentType, ui) {
+const NO_CONN = "連不上影片空間（R2）。網路正常的話，通常是 R2 的 CORS 設定還沒允許這個網址。";
+const DROPPED = "上傳到一半連線斷了，重試幾次都沒接上。網路穩定後按「重新上傳」。";
+
+// 一次 PUT 一個檔案（或一段）到簽好的網址；onBytes 回報這次已送出的位元組
+function putOnce(url, body, { contentType, onBytes, setAbort }) {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    const started = Date.now();
+    let sent = 0;
     xhr.open("PUT", url);
-    xhr.setRequestHeader("Content-Type", contentType);
+    if (contentType) xhr.setRequestHeader("Content-Type", contentType);
     xhr.upload.onprogress = (e) => {
-      if (!e.lengthComputable) return;
-      const p = e.loaded / e.total;
-      const secs = (Date.now() - started) / 1000;
-      const speed = secs > 1 ? e.loaded / secs : 0;
-      const left = speed ? (e.total - e.loaded) / speed : 0;
-      ui.progress(p, `${Math.floor(p * 100)}%　${A.fmtBytes(e.loaded)} / ${A.fmtBytes(e.total)}${speed ? `　剩 ${left > 90 ? Math.ceil(left / 60) + " 分" : Math.ceil(left) + " 秒"}` : ""}`);
+      sent = e.loaded;
+      onBytes?.(e.loaded);
     };
-    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(`影片空間（R2）拒絕了這次上傳（代碼 ${xhr.status}）。通常是 R2 金鑰設定不對（例如換了金鑰，但 Cloudflare 還沒重新部署）。`)));
-    xhr.onerror = () => reject(new Error(navigator.onLine === false ? "網路斷線了，連上網路後按「重新上傳」。" : "連不上影片空間（R2）。網路正常的話，通常是 R2 的 CORS 設定還沒允許這個網址。"));
+    xhr.onload = () =>
+      xhr.status >= 200 && xhr.status < 300
+        ? resolve()
+        : reject(Object.assign(new Error(`影片空間（R2）拒絕了這次上傳（代碼 ${xhr.status}）。通常是 R2 金鑰設定不對（例如換了金鑰，但 Cloudflare 還沒重新部署）。`), { status: xhr.status }));
+    xhr.onerror = () => reject(Object.assign(new Error(navigator.onLine === false ? "網路斷線了，連上網路後按「重新上傳」。" : NO_CONN), { network: true, sent }));
     xhr.onabort = () => reject(Object.assign(new Error("已取消"), { aborted: true }));
-    ui.setAbort(() => xhr.abort());
-    xhr.send(file);
+    setAbort?.(() => xhr.abort());
+    xhr.send(body);
   });
+}
+
+// 直接 PUT 到 R2，回報進度、速度、剩餘時間（小檔用；大檔走 sendFile 的分段上傳）
+export function putFile(url, file, contentType, ui) {
+  const started = Date.now();
+  return putOnce(url, file, {
+    contentType,
+    onBytes: (n) => ui.progress(n / file.size, progressText(n, file.size, started)),
+    setAbort: (fn) => ui.setAbort(fn),
+  }).catch((e) => {
+    // 傳了一部分才斷，就不是 CORS 的問題
+    if (e.network && e.sent > 0 && navigator.onLine !== false) e.message = DROPPED;
+    throw e;
+  });
+}
+
+// 超過這個大小就分段上傳（測試可以用 window.__cccPartMin 調小）
+const PART_MIN = 64 * 1024 * 1024;
+const PARALLEL = 3;
+const RETRY_WAIT = [2, 5, 10, 20, 30]; // 每一段最多重試 5 次（秒）
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// 斷線時等網路回來再重試（最多等 2 分鐘）
+async function waitOnline() {
+  for (let i = 0; i < 120 && navigator.onLine === false; i++) await sleep(1000);
+}
+
+// 上傳一個檔案到 R2，回傳存放路徑 key。
+// 大檔切成 16 MB 一段、同時傳 3 段，哪一段斷線就只重傳那一段。
+export async function sendFile(file, { kind, contentType, filename = file.name, ui }) {
+  const min = (typeof window !== "undefined" && window.__cccPartMin) || PART_MIN;
+  if (kind === "thumb" || file.size <= min) {
+    const t = await A.api("/api/admin/upload-url", { method: "POST", body: { kind, filename, contentType, size: file.size } });
+    await putFile(t.url, file, t.contentType, ui);
+    return t.key;
+  }
+
+  const mp = "/api/admin/upload-multipart";
+  const job = await A.api(mp, { method: "POST", body: { action: "start", kind, filename, contentType, size: file.size } });
+  const { key, uploadId, partSize, parts } = job;
+  const started = Date.now();
+  const done = new Array(parts + 1).fill(0); // 每段已送出的位元組
+  const aborts = new Set();
+  let cancelled = false;
+  let anySent = false;
+  const report = () => {
+    const n = done.reduce((a, b) => a + b, 0);
+    ui.progress(n / file.size, progressText(n, file.size, started));
+  };
+  ui.setAbort(() => {
+    cancelled = true;
+    for (const fn of aborts) fn();
+  });
+
+  const urls = {};
+  async function urlFor(n) {
+    if (!urls[n]) {
+      const batch = [];
+      for (let i = n; i <= parts && batch.length < 20; i++) if (!urls[i]) batch.push(i);
+      Object.assign(urls, (await A.api(mp, { method: "POST", body: { action: "sign", key, uploadId, parts: batch } })).urls);
+    }
+    return urls[n];
+  }
+
+  async function sendPart(n) {
+    const blob = file.slice((n - 1) * partSize, Math.min(n * partSize, file.size));
+    for (let attempt = 0; ; attempt++) {
+      if (cancelled) throw Object.assign(new Error("已取消"), { aborted: true });
+      let abortThis;
+      try {
+        await putOnce(await urlFor(n), blob, {
+          onBytes: (b) => {
+            if (b > 0) anySent = true;
+            done[n] = b;
+            report();
+          },
+          setAbort: (fn) => { abortThis = fn; aborts.add(fn); },
+        });
+        done[n] = blob.size;
+        report();
+        return;
+      } catch (e) {
+        if (e.aborted || cancelled) throw Object.assign(new Error("已取消"), { aborted: true });
+        done[n] = 0;
+        report();
+        // 一開始就一個位元組都送不出去：多半是 CORS 沒設好，重試也沒用
+        if (e.network && !anySent && n === 1 && attempt === 0 && navigator.onLine !== false) throw new Error(NO_CONN);
+        // 網址過期（403）就重新簽一次；其他 4xx 不重試
+        if (e.status === 403) delete urls[n];
+        else if (e.status && e.status < 500) throw e;
+        if (attempt >= RETRY_WAIT.length) throw new Error(e.network ? DROPPED : e.message);
+        ui.status(`連線不穩，重試第 ${attempt + 1} 次`);
+        await waitOnline();
+        await sleep(RETRY_WAIT[attempt] * (window.__cccRetryFast ? 20 : 1000));
+        ui.status("上傳中");
+      } finally {
+        if (abortThis) aborts.delete(abortThis);
+      }
+    }
+  }
+
+  try {
+    let next = 1;
+    const worker = async () => {
+      while (next <= parts && !cancelled) await sendPart(next++);
+    };
+    await Promise.all(Array.from({ length: Math.min(PARALLEL, parts) }, worker));
+    if (cancelled) throw Object.assign(new Error("已取消"), { aborted: true });
+    ui.status("合併檔案");
+    await A.api(mp, { method: "POST", body: { action: "complete", key, uploadId, size: file.size, parts } });
+    return key;
+  } catch (e) {
+    // 有一段失敗就停掉其他段
+    cancelled = true;
+    for (const fn of aborts) fn();
+    // 沒傳完就跟 R2 說放棄，免得殘留的段占空間
+    A.api(mp, { method: "POST", body: { action: "abort", key, uploadId } }).catch(() => {});
+    throw e;
+  }
 }
 
 // 在瀏覽器裡讀片長、擷取一張封面（不支援的格式就跳過）

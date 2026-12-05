@@ -45,3 +45,57 @@ export async function deleteObject(key) {
     console.error("R2 delete failed", key, err?.message);
   }
 }
+
+// 分段上傳（大檔）：建立、每段的上傳網址、列出已收到的段、合併、放棄
+// 建立和合併由伺服器直接跟 R2 講；每一段由瀏覽器直傳
+async function r2Call(method, key, query, body) {
+  const url = await r2({ method, key, expiresIn: 300, query });
+  const r = await fetch(url, { method, body });
+  const text = await r.text();
+  if (!r.ok || /<Error>/.test(text)) {
+    const code = (text.match(/<Code>([^<]*)<\/Code>/) || [, r.status])[1];
+    throw new Error(`R2 ${method} ${Object.keys(query).join(",")} failed: ${code}`);
+  }
+  return text;
+}
+const tag = (xml, name) => (xml.match(new RegExp(`<${name}>([^<]*)</${name}>`)) || [, ""])[1];
+
+export const r2Multipart = {
+  async create(key, contentType) {
+    const url = await r2({ method: "POST", key, expiresIn: 300, query: { uploads: "" }, headers: { "content-type": contentType } });
+    const r = await fetch(url, { method: "POST", headers: { "content-type": contentType } });
+    const text = await r.text();
+    const id = tag(text, "UploadId");
+    if (!r.ok || !id) throw new Error(`R2 create multipart failed: ${r.status}`);
+    return id;
+  },
+  signPart(key, uploadId, partNumber, { expiresIn = 6 * 60 * 60 } = {}) {
+    return r2({ method: "PUT", key, expiresIn, query: { partNumber: String(partNumber), uploadId } });
+  },
+  // 已收到的段（照段號排好），ETag 保留 R2 給的原樣
+  async list(key, uploadId) {
+    const parts = [];
+    let marker = "";
+    for (let i = 0; i < 20; i++) {
+      const xml = await r2Call("GET", key, { uploadId, "max-parts": "1000", ...(marker ? { "part-number-marker": marker } : {}) });
+      for (const m of xml.matchAll(/<Part>([\s\S]*?)<\/Part>/g)) {
+        parts.push({ n: Number(tag(m[1], "PartNumber")), etag: tag(m[1], "ETag"), size: Number(tag(m[1], "Size")) });
+      }
+      if (tag(xml, "IsTruncated") !== "true") break;
+      marker = tag(xml, "NextPartNumberMarker");
+      if (!marker) break;
+    }
+    return parts.sort((a, b) => a.n - b.n);
+  },
+  async complete(key, uploadId, parts) {
+    const xml = `<CompleteMultipartUpload>${parts.map((p) => `<Part><PartNumber>${p.n}</PartNumber><ETag>${p.etag}</ETag></Part>`).join("")}</CompleteMultipartUpload>`;
+    await r2Call("POST", key, { uploadId }, xml);
+  },
+  async abort(key, uploadId) {
+    try {
+      await r2Call("DELETE", key, { uploadId });
+    } catch (err) {
+      console.error("R2 abort multipart failed", key, err?.message);
+    }
+  },
+};

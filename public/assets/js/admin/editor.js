@@ -5,7 +5,7 @@ import { COURSE_HOSTS, COURSE_PARTS, courseWeek } from "../shared/rules.js";
 import { state } from "./state.js";
 import { fail } from "./common.js";
 import { renderVideos, deleteVideo } from "./videos.js";
-import { guessType, uploadRow, putFile } from "./transfer.js";
+import { guessType, uploadRow, putFile, sendFile } from "./transfer.js";
 import { highlightField } from "./highlight.js";
 
 const PARTS = Array.from({ length: COURSE_PARTS }, (_, i) => i + 1);
@@ -371,12 +371,8 @@ async function uploadAttachment(v, file, box, rerender) {
   const ui = uploadRow(file, box);
   try {
     const type = file.type || guessType(file.name) || "application/octet-stream";
-    const { key, url, contentType } = await api("/api/admin/upload-url", {
-      method: "POST",
-      body: { kind: "attachment", filename: file.name, contentType: type, size: file.size },
-    });
     ui.status("上傳中");
-    await putFile(url, file, contentType, ui);
+    const key = await sendFile(file, { kind: "attachment", contentType: type, ui });
     const r = await api("/api/admin/attachments", {
       method: "POST",
       body: { video_id: v.id, title: file.name, r2_key: key, size_bytes: file.size },

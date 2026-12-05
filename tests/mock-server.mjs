@@ -88,6 +88,7 @@ const members = [
   { user_id: users["banned@example.com"].id, email: "banned@example.com", invite_code: "HW3N-8RTE", banned: true, created_at: new Date(Date.now() - 9 * 86400e3).toISOString(), last_sign_in_at: null, watched_count: 0 },
 ];
 const r2 = new Map();
+const mpUploads = new Map(); // 分段上傳：uploadId → { key, type, parts: Map(段號 → 大小) }
 const notes = [{ id: 1, user_id: users["amy@example.com"].id, video_id: 5, t: 25, body: "開盤區間：先等 30 分鐘再畫高低點", created_at: new Date().toISOString() }];
 let noteId = 2;
 const log = [];
@@ -290,6 +291,16 @@ const server = http.createServer(async (req, res) => {
 
   // ── R2 模擬（上傳）──
   if (p.startsWith("/r2/")) {
+    // 分段上傳的一段（第 2 段第一次故意斷線，測試只重傳那一段）
+    if (req.method === "PUT" && url.searchParams.get("uploadId")) {
+      const up = mpUploads.get(url.searchParams.get("uploadId"));
+      const n = Number(url.searchParams.get("partNumber"));
+      if (!up) return send(res, 404);
+      if (n === 2 && !up.dropped) { up.dropped = true; return req.socket.destroy(); }
+      const buf = await readBody(req);
+      up.parts.set(n, buf.length);
+      return send(res, 200);
+    }
     if (req.method === "PUT") {
       const buf = await readBody(req);
       r2.set(p.slice(4), { size: buf.length, type: req.headers["content-type"] });
@@ -820,6 +831,26 @@ const server = http.createServer(async (req, res) => {
         videos.splice(i, 1);
         return send(res, 200, { ok: true });
       }
+    }
+    if (p === "/api/admin/upload-multipart") {
+      if (body.action === "start") {
+        const key = `${body.kind}/${crypto.randomBytes(3).toString("hex")}-${body.filename}`;
+        const uploadId = "mp" + crypto.randomBytes(4).toString("hex");
+        const partSize = Number(process.env.PART_SIZE || 64 * 1024);
+        mpUploads.set(uploadId, { key, type: body.contentType, parts: new Map() });
+        return send(res, 200, { key, uploadId, partSize, parts: Math.ceil(body.size / partSize), contentType: body.contentType });
+      }
+      const up = mpUploads.get(body.uploadId);
+      if (!up || up.key !== body.key) return send(res, 400, { error: "上傳資料不正確，請重新上傳" });
+      if (body.action === "sign") return send(res, 200, { urls: Object.fromEntries(body.parts.map((n) => [n, `/r2/${up.key}?partNumber=${n}&uploadId=${body.uploadId}`])) });
+      if (body.action === "complete") {
+        const total = [...up.parts.values()].reduce((a, b) => a + b, 0);
+        if (up.parts.size !== body.parts || total !== body.size) return send(res, 409, { error: `還有幾段沒傳完（收到 ${up.parts.size} / ${body.parts} 段），請重新上傳` });
+        r2.set(up.key, { size: total, type: up.type });
+        mpUploads.delete(body.uploadId);
+        return send(res, 200, { key: up.key });
+      }
+      if (body.action === "abort") { mpUploads.delete(body.uploadId); return send(res, 200, { ok: true }); }
     }
     if (p === "/api/admin/upload-url") {
       const key = `${body.kind}/${crypto.randomBytes(3).toString("hex")}-${body.filename}`;
