@@ -3,7 +3,7 @@ import * as A from "../core/index.js";
 const { $, api } = A;
 import { loadVideos } from "./videos.js";
 import { openEditor } from "./editor.js";
-import { guessType, uploadRow, putFile, probeVideo } from "./transfer.js";
+import { guessType, uploadRow, putFile, sendFile, probeVideo } from "./transfer.js";
 
 // 正在上傳的檔案（登出、關分頁前會先確認）
 export const activeUploads = new Set();
@@ -58,12 +58,8 @@ async function uploadVideo(file) {
     const info = await probeVideo(file);
     if (!info.playable) ui.note("這個檔案在瀏覽器裡讀不出畫面，研究員可能也無法播放。建議轉成 MP4（H.264）再上傳。");
 
-    const { key, url, contentType } = await api("/api/admin/upload-url", {
-      method: "POST",
-      body: { kind: "video", filename: file.name, contentType: type, size: file.size },
-    });
     ui.status("上傳中");
-    await putFile(url, file, contentType, ui);
+    const key = await sendFile(file, { kind: "video", contentType: type, ui });
 
     let thumbKey = null;
     if (info.thumb) {

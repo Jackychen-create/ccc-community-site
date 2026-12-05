@@ -7,6 +7,7 @@ const pick = ({ tier, until, cycleTier }) => ({ tier, until, cycleTier });
 import { mergeBuckets } from "../server/lib/buckets.js";
 import { cleanTitle, cleanChapters, toInt, isDate } from "../server/lib/text.js";
 import { errorKind } from "../server/lib/http.js";
+import { partSizeFor } from "../server/admin/upload-multipart.js";
 import { formErrors } from "../server/lib/discord.js";
 import { retryReads, RETRY_DELAY_MS } from "../server/lib/env.js";
 import http from "node:http";
@@ -21,6 +22,14 @@ function test(name, fn) {
   catch (e) { fail++; console.log("FAIL " + name + "：" + e.message); }
 }
 
+test("分段上傳：每段至少 16 MB，5 GB 也不超過 R2 的 10000 段", () => {
+  const MB = 1024 ** 2;
+  assert.equal(partSizeFor(600 * MB), 16 * MB);
+  for (const size of [65 * MB, 5 * 1024 ** 3]) {
+    const ps = partSizeFor(size);
+    assert.ok(ps >= 16 * MB && Math.ceil(size / ps) <= 10000);
+  }
+});
 test("每人一輪：10/16 加入 → 10/16～11/15，11/16 是第二輪", () => {
   assert.deepEqual(periodOf("2026-10-16", "2026-10-16"), { index: 0, start: "2026-10-16", end: "2026-11-15" });
   assert.deepEqual(periodOf("2026-10-16", "2026-11-15"), { index: 0, start: "2026-10-16", end: "2026-11-15" });

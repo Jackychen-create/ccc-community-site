@@ -50,6 +50,7 @@ import adminAttachments from "../../server/admin/attachments.js";
 import adminInvites from "../../server/admin/invites.js";
 import adminMembers from "../../server/admin/members.js";
 import adminUploadUrl from "../../server/admin/upload-url.js";
+import adminUploadMultipart from "../../server/admin/upload-multipart.js";
 import adminVideos from "../../server/admin/videos.js";
 import pay from "../../server/pay.js";
 import { notify as payNotify, period as payPeriod } from "../../server/pay-notify.js";
@@ -110,6 +111,7 @@ const ROUTES = {
   "admin/invites": adminInvites,
   "admin/members": adminMembers,
   "admin/upload-url": adminUploadUrl,
+  "admin/upload-multipart": adminUploadMultipart,
   "admin/videos": adminVideos,
   "pay": pay,
   "pay/notify": payNotify,
