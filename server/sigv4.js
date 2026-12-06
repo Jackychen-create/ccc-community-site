@@ -76,3 +76,45 @@ export async function presign(o) {
 
   return `https://${host}${path}?${canonicalQuery}&X-Amz-Signature=${signature}`;
 }
+
+/**
+ * 用 Authorization 標頭簽名（伺服器自己打 R2 用）。
+ * R2 的預先簽名網址只支援 GET／HEAD／PUT／DELETE，分段上傳的「建立」「合併」是 POST，
+ * 一定要用標頭簽名。回傳 { url, headers }，直接丟給 fetch。
+ * @param {object} o 跟 presign 一樣（不用 expiresIn）
+ */
+export async function signRequest(o) {
+  const method = o.method || "GET";
+  const host = `${o.accountId}.r2.cloudflarestorage.com`;
+  const path = "/" + uriEncode(o.bucket) + "/" + o.key.split("/").map(uriEncode).join("/");
+  const now = o.date || new Date();
+  const amzDate = now.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  const day = amzDate.slice(0, 8);
+  const scope = `${day}/auto/s3/aws4_request`;
+
+  const headers = { host, "x-amz-content-sha256": "UNSIGNED-PAYLOAD", "x-amz-date": amzDate };
+  for (const [k, v] of Object.entries(o.headers || {})) headers[k.toLowerCase()] = String(v).trim();
+  const signedHeaders = Object.keys(headers).sort().join(";");
+
+  const query = o.query || {};
+  const canonicalQuery = Object.keys(query)
+    .sort()
+    .map((k) => `${uriEncode(k)}=${uriEncode(query[k])}`)
+    .join("&");
+  const canonicalHeaders = Object.keys(headers)
+    .sort()
+    .map((k) => `${k}:${headers[k]}\n`)
+    .join("");
+  const canonicalRequest = [method, path, canonicalQuery, canonicalHeaders, signedHeaders, "UNSIGNED-PAYLOAD"].join("\n");
+  const stringToSign = ["AWS4-HMAC-SHA256", amzDate, scope, await sha256hex(canonicalRequest)].join("\n");
+
+  let key = await hmac("AWS4" + o.secretAccessKey, day);
+  key = await hmac(key, "auto");
+  key = await hmac(key, "s3");
+  key = await hmac(key, "aws4_request");
+  const signature = hex(await hmac(key, stringToSign));
+
+  const { host: _h, ...sendHeaders } = headers; // host 由 fetch 自己帶
+  sendHeaders.authorization = `AWS4-HMAC-SHA256 Credential=${o.accessKeyId}/${scope}, SignedHeaders=${signedHeaders}, Signature=${signature}`;
+  return { url: `https://${host}${path}${canonicalQuery ? "?" + canonicalQuery : ""}`, headers: sendHeaders };
+}

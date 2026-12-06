@@ -393,7 +393,7 @@ await test("單位制：累計換算、每 20 萬一份、100 萬一對一、開
   assert.deepEqual(R.unitStatus(5e6), { cum: 5e6, units: 6, oneOnOne: true, nextAt: null });
   assert.equal(R.unitStatus(0, { allCourse: true }).units, 6);
   assert.equal(R.unitTier(R.unitStatus(1e6)), 3); assert.equal(R.unitTier(R.unitStatus(0)), 2);
-  assert.equal(R.isUnitOn("2026-12-01", "2026-11-30"), false); assert.equal(R.isUnitOn("2026-12-01", "2026-12-01"), true);
+  assert.equal(R.isUnitOn("2026-12-01", "2026-11-30"), false); assert.equal(R.isUnitOn("2026-12-01", "2026-12-01"), R.VOLUME_TIERS_ON, "交易量制度關著（v1.37.0）就不開單位制");
   assert.equal(R.isUnitOn(null, "2026-12-01"), false); assert.equal(R.isUnitOn("x", "2026-12-01"), false);
 });
 await test("單位制解鎖通知：多開的份才通知，第一次看到的人只記下來", async () => {
@@ -427,6 +427,25 @@ await test("介紹頁精選的公開文字：拿掉提及、頻道、表情、�
   const { publicText } = await import("../server/lib/reviews.js");
   assert.equal(publicText("<@123456789012345678> 這筆 <:13_:1557600961550360626> 掃完前低才進 https://x.com/a  @everyone"), "這筆 掃完前低才進");
   assert.equal(publicText("a".repeat(400)).length, 220);
+});
+await atest("R2 標頭簽名（分段上傳的建立、合併是 POST，不能用簽名網址）", async () => {
+  const { signRequest } = await import("../server/sigv4.js");
+  const { createHmac, createHash } = await import("node:crypto");
+  const o = { accountId: "acc", accessKeyId: "AK", secretAccessKey: "SK", bucket: "b", key: "videos/2026/12/0a1b2c3d4e5f-a b.mp4", method: "POST", query: { uploads: "" }, headers: { "Content-Type": "video/mp4" }, date: new Date("2026-12-06T01:02:03Z") };
+  const { url, headers } = await signRequest(o);
+  assert.equal(url, "https://acc.r2.cloudflarestorage.com/b/videos/2026/12/0a1b2c3d4e5f-a%20b.mp4?uploads=");
+  assert.equal(headers.host, undefined, "host 讓 fetch 自己帶");
+  assert.equal(headers["x-amz-date"], "20261206T010203Z");
+  assert.equal(headers["x-amz-content-sha256"], "UNSIGNED-PAYLOAD");
+  // 用 Node 內建的 crypto 獨立再算一次簽名
+  const canon = ["POST", "/b/videos/2026/12/0a1b2c3d4e5f-a%20b.mp4", "uploads=",
+    "content-type:video/mp4\nhost:acc.r2.cloudflarestorage.com\nx-amz-content-sha256:UNSIGNED-PAYLOAD\nx-amz-date:20261206T010203Z\n",
+    "content-type;host;x-amz-content-sha256;x-amz-date", "UNSIGNED-PAYLOAD"].join("\n");
+  const sts = ["AWS4-HMAC-SHA256", "20261206T010203Z", "20261206/auto/s3/aws4_request", createHash("sha256").update(canon).digest("hex")].join("\n");
+  let k = createHmac("sha256", "AWS4SK").update("20261206").digest();
+  for (const part of ["auto", "s3", "aws4_request"]) k = createHmac("sha256", k).update(part).digest();
+  const sig = createHmac("sha256", k).update(sts).digest("hex");
+  assert.equal(headers.authorization, `AWS4-HMAC-SHA256 Credential=AK/20261206/auto/s3/aws4_request, SignedHeaders=content-type;host;x-amz-content-sha256;x-amz-date, Signature=${sig}`);
 });
 pfake.close();
 bfake.close();
