@@ -2,7 +2,6 @@
 import { twClose, twNews, twDisclosure, twFlow } from "./tw.js";
 import { usNews, usWeek, earnWeek, earnFilings } from "./us.js";
 import { cryptoDigest, cryptoAlert, okxNews, bybitNews } from "./crypto.js";
-import { dailyQuestion } from "./community.js";
 
 export const RUNNERS = {
   tw_close: twClose,
@@ -17,5 +16,4 @@ export const RUNNERS = {
   crypto_alert: cryptoAlert,
   okx_news: okxNews,
   bybit_news: bybitNews,
-  daily_question: dailyQuestion,
 };

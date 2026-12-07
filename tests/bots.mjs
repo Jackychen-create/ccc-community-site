@@ -10,7 +10,6 @@ import { RUNNERS } from "../supabase/functions/bots/runners.js";
 import { runBot, dueBots } from "../supabase/functions/bots/engine.js";
 import { nextWeek, etToTw, keyEvents, parseFomc, parseFilings, watchList } from "../supabase/functions/bots/us.js";
 import { bestPool, TOKENS, checkMoves, parseOkx, parseBybit } from "../supabase/functions/bots/crypto.js";
-import { questionOf, QUESTIONS } from "../supabase/functions/bots/community.js";
 import { parseSpark, adrPremium, overnightField } from "../supabase/functions/bots/markets.js";
 import { missedBots, checkMissed, weeklyEmbed, weeklyReport } from "../supabase/functions/bots/engine.js";
 
@@ -418,16 +417,6 @@ await test("OKX／Bybit 公告：只收上新、下架、維護、規則；不�
   assert.ok(posts[1].body.embeds[0].title.startsWith("📢 Bybit 官方公告（3）"));
   assert.equal((await runBot("okx_news", { db, now })).skipped, true);
 });
-await test("皮老闆每日一題：同一天同一題、隔天換題、只發一次", async () => {
-  assert.equal(questionOf("2026-10-21"), questionOf("2026-10-21"));
-  assert.notEqual(questionOf("2026-10-21"), questionOf("2026-10-22"));
-  assert.equal(new Set(QUESTIONS).size, QUESTIONS.length, "題目不重複");
-  const db = memDb({ outlets: [{ id: "q", url: HOOK }], bots: { daily_question: { enabled: true, outlet: "q" } } });
-  posts.length = 0;
-  assert.equal((await runBot("daily_question", { db, now: at(DAY, "12:00") })).posted, 1);
-  assert.ok(posts[0].body.embeds[0].description.includes(questionOf(DAY)));
-  assert.equal((await runBot("daily_question", { db, now: at(DAY, "12:05") })).skipped, true);
-});
 await test("每支機器人都有程式、分類正確；排程（週日、每 15、30 分鐘）", () => {
   for (const b of BOTS) assert.ok(RUNNERS[b.key], b.key);
   assert.ok(isDue(BOTS.find((b) => b.key === "us_week").schedule, "20:00", 0) && !isDue(BOTS.find((b) => b.key === "us_week").schedule, "20:00", 1));
@@ -435,7 +424,7 @@ await test("每支機器人都有程式、分類正確；排程（週日、每 1
   assert.ok(isDue(okx, "10:15", 3) && !isDue(okx, "10:20", 3));
   const sec = BOTS.find((b) => b.key === "earn_filings").schedule;
   assert.ok(isDue(sec, "00:00", 3) && isDue(sec, "23:30", 3) && !isDue(sec, "23:35", 3));
-  assert.deepEqual([...new Set(BOTS.map((b) => b.group))], ["台股", "美股", "加密", "社群"]);
+  assert.deepEqual([...new Set(BOTS.map((b) => b.group))], ["台股", "美股", "加密"]);
 });
 
 // ── 昨晚美股、漏發檢查、週報 ──
@@ -487,7 +476,7 @@ await test("週報：週日 21:30 發到管理員 Webhook，寫每支發了幾�
   const settings = { outlets: [{ id: "a", url: HOOK }], alertOutlet: "a", bots: { tw_close: { enabled: true, outlet: "a" }, okx_news: { enabled: true, outlet: "a" } } };
   const runs = [{ bot: "tw_close", ok: true, posted: 1 }, { bot: "tw_close", ok: true, posted: 1 }, { bot: "okx_news", ok: false, posted: 0, note: "www.okx.com 回應 503" }];
   const e = weeklyEmbed(settings, runs, at(SUN, "21:30"));
-  assert.ok(e.description.includes("✅ 台股盤後報告：發了 2 則") && e.description.includes("⚠️ OKX 官方公告：發了 0 則，出錯 1 次（最近：www.okx.com 回應 503）") && e.description.includes("另外 11 支沒打開"), e.description);
+  assert.ok(e.description.includes("✅ 台股盤後報告：發了 2 則") && e.description.includes("⚠️ OKX 官方公告：發了 0 則，出錯 1 次（最近：www.okx.com 回應 503）") && e.description.includes("另外 10 支沒打開"), e.description);
   const db = memDb(settings);
   db.req = async () => runs;
   posts.length = 0;
