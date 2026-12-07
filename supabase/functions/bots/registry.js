@@ -2,7 +2,7 @@
 // 排程用台灣時間：days = "weekdays"（週一到五）、"daily"、或星期幾的陣列（0 = 週日）
 //   at：幾點開始跑；until：資料還沒出來就每 5 分鐘再試，試到幾點；every：每幾分鐘跑一次（window 限定時段）
 // 排程每 5 分鐘叫一次 Edge Function，它照這裡決定這一輪要跑哪些
-export const GROUPS = ["台股", "美股", "加密", "社群"];
+export const GROUPS = ["台股", "美股", "加密"];
 export const BOTS = [
   { key: "tw_close", group: "台股", name: "台股盤後報告", desc: "加權、櫃買、成交值、三大法人、強弱族群、熱門股、技術面、CCC 盤後觀點", schedule: { days: "weekdays", at: "15:15", until: "17:30" }, when: "週一到五 15:15（休市日不發）" },
   { key: "tw_news", group: "台股", name: "台股每日頭條", desc: "中央社、Yahoo 股市篩選可能影響台股的新聞（標題、來源、影響理由、原文連結），附上昨晚美股、費半、台積電 ADR 溢價", schedule: { days: "daily", at: "08:00", until: "09:00" }, when: "每天 08:00", opts: [{ k: "max", label: "最多幾則", def: 8 }, { k: "overnight", label: "附昨晚美股（on／off）", def: "on" }] },
@@ -16,7 +16,6 @@ export const BOTS = [
   { key: "crypto_alert", group: "加密", name: "行情異動提醒", desc: "1 小時或 24 小時漲跌第一次跨過門檻才發", schedule: { days: "daily", every: 10 }, when: "每 10 分鐘檢查", opts: [{ k: "th1", label: "1 小時門檻 %", def: 3 }, { k: "th24", label: "24 小時門檻 %", def: 8 }] },
   { key: "okx_news", group: "加密", name: "OKX 官方公告", desc: "上新、下架、交易規則、充提、API、維護；不收活動", schedule: { days: "daily", every: 15 }, when: "每 15 分鐘" },
   { key: "bybit_news", group: "加密", name: "Bybit 官方公告", desc: "繁中公告：上新、下架、維護、平台異動；不收活動抽獎", schedule: { days: "daily", every: 15 }, when: "每 15 分鐘" },
-  { key: "daily_question", group: "社群", name: "皮老闆每日一題", desc: "每天一題交易交流題目，60 題輪替；Webhook 取名「皮老闆」、換頭像就是皮老闆發的", schedule: { days: "daily", at: "12:00", until: "13:00" }, when: "每天 12:00" },
 ];
 export const botByKey = (k) => BOTS.find((b) => b.key === k) || null;
 
