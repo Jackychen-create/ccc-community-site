@@ -8,9 +8,10 @@ import { requireAdmin, readBody, route, isIssuedKey, r2Multipart } from "../lib/
 import { planUpload } from "./upload-url.js";
 
 const MB = 1024 ** 2;
-// 每段 16 MB（R2 規定除了最後一段，每段至少 5 MB、最多 10000 段）
+// 每段 8 MB（R2 規定除了最後一段，每段至少 5 MB、最多 10000 段）
+// 段小一點，上傳慢的時候進度也會常常往前走
 export function partSizeFor(size) {
-  return Math.max(16 * MB, Math.ceil(size / 9000 / MB) * MB);
+  return Math.max(8 * MB, Math.ceil(size / 9000 / MB) * MB);
 }
 const PREFIXES = ["videos", "files"];
 const okKey = (key) => PREFIXES.some((p) => isIssuedKey(key, p));

@@ -125,7 +125,8 @@ export function putFile(url, file, contentType, ui) {
   const started = Date.now();
   return putOnce(url, file, {
     contentType,
-    onBytes: (n) => ui.progress(n / file.size, progressText(n, file.size, started)),
+    // 瀏覽器回報的「已送出」其實只是放進緩衝區，R2 回覆收到之前最多顯示 99%
+    onBytes: (n) => ui.progress(Math.min(n / file.size, 0.99), progressText(Math.min(n, file.size * 0.99), file.size, started)),
     setAbort: (fn) => ui.setAbort(fn),
   }).catch((e) => {
     // 傳了一部分才斷，就不是 CORS 的問題
@@ -145,7 +146,9 @@ async function waitOnline() {
 }
 
 // 上傳一個檔案到 R2，回傳存放路徑 key。
-// 大檔切成 16 MB 一段、同時傳 3 段，哪一段斷線就只重傳那一段。
+// 大檔切成 8 MB 一段、同時傳 3 段，哪一段斷線就只重傳那一段。
+// 進度只算 R2 已經確認收到的段：瀏覽器的「已送出」會先把整段塞進緩衝區，
+// 網路慢的時候會一下跳到幾 %、然後好幾分鐘不動，看起來像卡住。
 export async function sendFile(file, { kind, contentType, filename = file.name, ui }) {
   const min = (typeof window !== "undefined" && window.__cccPartMin) || PART_MIN;
   if (kind === "thumb" || file.size <= min) {
@@ -158,7 +161,7 @@ export async function sendFile(file, { kind, contentType, filename = file.name, 
   const job = await A.api(mp, { method: "POST", body: { action: "start", kind, filename, contentType, size: file.size } });
   const { key, uploadId, partSize, parts } = job;
   const started = Date.now();
-  const done = new Array(parts + 1).fill(0); // 每段已送出的位元組
+  const done = new Array(parts + 1).fill(0); // 每段 R2 已確認收到的位元組（沒傳完的段算 0）
   const aborts = new Set();
   let cancelled = false;
   let anySent = false;
@@ -170,6 +173,7 @@ export async function sendFile(file, { kind, contentType, filename = file.name, 
     cancelled = true;
     for (const fn of aborts) fn();
   });
+  ui.progress(0, `0%　每傳完 ${A.fmtBytes(partSize)} 更新一次`);
 
   const urls = {};
   async function urlFor(n) {
@@ -190,8 +194,6 @@ export async function sendFile(file, { kind, contentType, filename = file.name, 
         await putOnce(await urlFor(n), blob, {
           onBytes: (b) => {
             if (b > 0) anySent = true;
-            done[n] = b;
-            report();
           },
           setAbort: (fn) => { abortThis = fn; aborts.add(fn); },
         });
@@ -200,8 +202,6 @@ export async function sendFile(file, { kind, contentType, filename = file.name, 
         return;
       } catch (e) {
         if (e.aborted || cancelled) throw Object.assign(new Error("已取消"), { aborted: true });
-        done[n] = 0;
-        report();
         // 一開始就一個位元組都送不出去：多半是 CORS 沒設好，重試也沒用
         if (e.network && !anySent && n === 1 && attempt === 0 && navigator.onLine !== false) throw new Error(NO_CONN);
         // 網址過期（403）就重新簽一次；其他 4xx 不重試

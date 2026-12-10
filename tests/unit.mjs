@@ -22,12 +22,12 @@ function test(name, fn) {
   catch (e) { fail++; console.log("FAIL " + name + "：" + e.message); }
 }
 
-test("分段上傳：每段至少 16 MB，5 GB 也不超過 R2 的 10000 段", () => {
+test("分段上傳：每段至少 8 MB，5 GB 也不超過 R2 的 10000 段", () => {
   const MB = 1024 ** 2;
-  assert.equal(partSizeFor(600 * MB), 16 * MB);
+  assert.equal(partSizeFor(600 * MB), 8 * MB);
   for (const size of [65 * MB, 5 * 1024 ** 3]) {
     const ps = partSizeFor(size);
-    assert.ok(ps >= 16 * MB && Math.ceil(size / ps) <= 10000);
+    assert.ok(ps >= 8 * MB && Math.ceil(size / ps) <= 10000);
   }
 });
 test("每人一輪：10/16 加入 → 10/16～11/15，11/16 是第二輪", () => {
