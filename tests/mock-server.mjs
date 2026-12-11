@@ -845,7 +845,7 @@ const server = http.createServer(async (req, res) => {
       if (body.action === "sign") return send(res, 200, { urls: Object.fromEntries(body.parts.map((n) => [n, `/r2/${up.key}?partNumber=${n}&uploadId=${body.uploadId}`])) });
       if (body.action === "complete") {
         const total = [...up.parts.values()].reduce((a, b) => a + b, 0);
-        if (up.parts.size !== body.parts || total !== body.size) return send(res, 409, { error: `還有幾段沒傳完（收到 ${up.parts.size} / ${body.parts} 段），請重新上傳` });
+        if (up.parts.size !== body.parts || total !== body.size) return send(res, 409, { error: `還有幾段沒傳完（收到 ${up.parts.size} / ${body.parts} 段），請重新上傳`, received: [...up.parts.keys()].sort((a, b) => a - b) });
         r2.set(up.key, { size: total, type: up.type });
         mpUploads.delete(body.uploadId);
         return send(res, 200, { key: up.key });

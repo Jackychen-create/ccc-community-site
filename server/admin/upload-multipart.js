@@ -44,12 +44,17 @@ export default route({
     }
 
     if (body.action === "complete") {
-      const parts = await r2Multipart.list(body.key, body.uploadId);
       const want = Number(body.parts);
-      const total = parts.reduce((s, p) => s + p.size, 0);
       // 每一段都要到齊、大小加起來要跟原檔一樣，才合併
-      const complete = parts.length === want && parts.every((p, i) => p.n === i + 1) && total === Number(body.size);
-      if (!complete) {
+      const isComplete = (parts) =>
+        parts.length === want && parts.every((p, i) => p.n === i + 1) && parts.reduce((s, p) => s + p.size, 0) === Number(body.size);
+      let parts = await r2Multipart.list(body.key, body.uploadId);
+      // 最後一段剛傳完時，R2 的清單偶爾還沒更新：等一下再看一次
+      if (!isComplete(parts)) {
+        await new Promise((r) => setTimeout(r, 2000));
+        parts = await r2Multipart.list(body.key, body.uploadId);
+      }
+      if (!isComplete(parts)) {
         return res.status(409).json({ error: `還有幾段沒傳完（收到 ${parts.length} / ${want} 段），請重新上傳`, received: parts.map((p) => p.n) });
       }
       await r2Multipart.complete(body.key, body.uploadId, parts);
