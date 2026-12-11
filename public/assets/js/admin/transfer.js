@@ -225,9 +225,23 @@ export async function sendFile(file, { kind, contentType, filename = file.name, 
     };
     await Promise.all(Array.from({ length: Math.min(PARALLEL, parts) }, worker));
     if (cancelled) throw Object.assign(new Error("已取消"), { aborted: true });
-    ui.status("合併檔案");
-    await A.api(mp, { method: "POST", body: { action: "complete", key, uploadId, size: file.size, parts } });
-    return key;
+    // 合併前 R2 說還缺哪幾段，就只補傳那幾段再合併（最多補 2 次）
+    for (let round = 0; ; round++) {
+      ui.status("合併檔案");
+      try {
+        await A.api(mp, { method: "POST", body: { action: "complete", key, uploadId, size: file.size, parts } });
+        return key;
+      } catch (e) {
+        const got = new Set((e.data?.received || []).map(Number));
+        const missing = [];
+        for (let n = 1; n <= parts; n++) if (!got.has(n)) missing.push(n);
+        if (e.status !== 409 || round >= 2 || !e.data?.received || !missing.length) throw e;
+        ui.status("補傳缺少的段");
+        for (const n of missing) { delete urls[n]; done[n] = 0; }
+        report();
+        for (const n of missing) await sendPart(n);
+      }
+    }
   } catch (e) {
     // 有一段失敗就停掉其他段
     cancelled = true;

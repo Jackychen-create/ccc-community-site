@@ -67,6 +67,27 @@ const errs = [];
     await c.close();
   }
 
+  // 4. v1.38.14：最後一段 R2 回 200 卻沒記到（合併時說缺 1 段）→ 只補傳那一段，再合併成功
+  {
+    const [c, p] = await ctx();
+    const want = Math.ceil(require("fs").statSync(VIDEO).size / (64 * 1024));
+    let lost = false;
+    await c.route(/\/r2\/video\/.*partNumber=/, (r) => {
+      if (!lost && r.request().url().includes(`partNumber=${want}&`)) { lost = true; return r.fulfill({ status: 200, body: "" }); }
+      return r.continue();
+    });
+    await login(p); await logOf(p);
+    await p.setInputFiles("#videoInput", VIDEO);
+    await p.waitForSelector(".modal:has-text('上傳完成'), .upload.is-fail", { timeout: 60000 });
+    const failed = await p.locator(".upload.is-fail").count();
+    const log = await logOf(p);
+    const last = log.filter((l) => l.startsWith("PUT /r2/video/") && l.includes(`partNumber=${want}&`)).length;
+    const first = log.filter((l) => l.startsWith("PUT /r2/video/") && l.includes("partNumber=1&")).length;
+    check("合併時缺一段：自動補傳後上傳成功", lost && !failed, failed ? await p.textContent(".upload.is-fail .up-msg") : "");
+    check("只補傳缺的那一段", last === 1 && first === 1, `最後一段送到伺服器 ${last} 次、第 1 段 ${first} 次`);
+    await c.close();
+  }
+
   check("沒有頁面錯誤", !errs.length, errs.join(" | "));
   console.log(out.join("\n")); await b.close();
 })().catch((e) => { console.log(out.join("\n")); console.log("TEST CRASHED:", e.message); process.exit(1); });
