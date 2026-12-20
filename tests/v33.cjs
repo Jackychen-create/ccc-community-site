@@ -57,7 +57,8 @@ const HL = { status: "done", summary: "這場講開盤區間怎麼畫，以及�
     await p.goto(BASE + "/admin#chat"); await p.waitForSelector("#obNudge [data-nudge]");
     check("補發名單：通過沒註冊、沒看過影片", (await p.textContent("#obNudge")).includes("還沒註冊的阿明") && (await p.textContent("#obNudge")).includes("never@example.com"));
     await p.click("#obNudge [data-nudge=unregistered]"); await p.click(".modal .btn:has-text('發送')");
-    await p.waitForSelector("#obNudge [data-nudge=unregistered]:disabled");
+    // 按下去會先變「發送中…」（也是 disabled），要等重新載入後變成「都補發過了」才檢查，不然偶爾會抓到中間狀態
+    await p.waitForSelector("#obNudge [data-nudge=unregistered]:disabled:has-text('都補發過了')");
     check("私訊後：顯示已發、按鈕變「都補發過了」", (await p.textContent(".toast:last-child")).includes("已發給 1 人") && (await p.textContent("#obNudge [data-nudge=unregistered]")).includes("都補發過了") && (await p.textContent("#obNudge")).includes("補發過"));
     await p.locator("#onboardCard").screenshot({ path: "output/shots/v33-nudge.png" });
     await c.close();
