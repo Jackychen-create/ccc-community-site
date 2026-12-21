@@ -109,6 +109,9 @@ const syncLast = {};
 // 直播預告（假的 Discord：只記下發了什麼）
 const lives = [];
 let liveSeq = 0;
+// Discord 抽獎（v1.39.0）：一開始就有一場進行中的聖誕抽獎，網站上方會出現橫幅
+const giveaways = [{ id: 1, title: "CCC 聖誕抽獎", prize: "OnPlan X 一個月", note: null, winners: 3, ends_at: new Date(Date.now() + 3 * 86400e3).toISOString(), status: "open", channel_id: "800000000000000009", message_id: "950000000000000001", entries: 42, winner_ids: [], winnerNames: [], url: "https://discord.com/channels/700000000000000001/800000000000000009/950000000000000001", created_at: new Date().toISOString() }];
+const gwEvent = () => { const g = [...giveaways].reverse().find((x) => x.status === "open" || x.status === "drawn"); return g ? { id: g.id, title: g.title, prize: g.prize, winners: g.winners, endsAt: g.ends_at, status: g.status, entries: g.entries, winnerNames: g.winnerNames, url: g.url } : null; };
 const liveNext = () => lives.filter((l) => l.status === "scheduled" && Date.parse(l.starts_at) >= Date.now() - 3 * 3600e3).sort((a, b) => a.starts_at.localeCompare(b.starts_at))[0] || null;
 const livesOut = (extra = {}) => ({ lives: lives.filter((l) => Date.parse(l.starts_at) >= Date.now() - 30 * 86400e3).sort((a, b) => a.starts_at.localeCompare(b.starts_at)), discord: { configured: true, channelId: "800000000000000004" }, ...extra });
 function liveClean(b, partial) {
@@ -434,6 +437,8 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true, email: m.email, notify: m.notify });
     }
     if (p === "/api/discord-oauth") return req.method === "POST" ? send(res, 503, { error: "一鍵連結還沒設定好，請先用 Discord 裡的按鈕連結" }) : send(res, 200, { enabled: false }); // v1.35.0：假伺服器沒有 Discord OAuth
+    // 網站活動橫幅（v1.39.0）：測試可以用 ?event=none 關掉
+    if (p === "/api/event") return send(res, 200, { event: gwEvent() });
     if (p === "/api/public-stats") return send(res, 200, { discord: 1234, lives: 10, liveHours: 12, featured: [{ at: Date.now() - 864e5, text: "等掃完前低才進，停損放在掃蕩低點下面，這筆照規則出場。", votes: 5 }] });
     if (p === "/api/discord-rebrand") return send(res, 200, { version: "yanyan-1", finished: true, rounds: 1, bot: { avatar: true, username: true, nick: true }, webhooks: { total: 2, renamed: 2, gone: 0 }, places: [], errors: [] });
     if (p === "/api/public-market") { // 對外網站行情（假資料）
@@ -672,6 +677,30 @@ const server = http.createServer(async (req, res) => {
     if (!admin) return send(res, 403, { error: "只有管理員可以使用後台" });
     if (!canUseApi(role, p.replace(/^\/api\//, ""), req.method)) return send(res, 403, { error: "這個功能只有主要管理員可以使用", code: "owner_only" });
 
+    if (p === "/api/admin/giveaways") {
+      const out = () => ({ giveaways: [...giveaways].reverse(), discord: { configured: true, guildId: "700000000000000001" }, channels: [{ id: "800000000000000009", name: "抽獎", category: "活動" }] });
+      if (req.method === "GET") return send(res, 200, out());
+      const g = giveaways.find((x) => x.id === Number(body.id));
+      if (req.method === "POST" && body.action) {
+        if (!g) return send(res, 404, { error: "找不到這場抽獎" });
+        if (g.status !== "open") return send(res, 409, { error: "這場不是進行中" });
+        if (body.action === "cancel") { g.status = "cancelled"; return send(res, 200, out()); }
+        g.status = "drawn"; g.drawn_at = new Date().toISOString(); g.winnerNames = ["研究員A"]; g.winner_ids = ["600000000000000001"];
+        return send(res, 200, { ...out(), result: { ok: true, winners: g.winner_ids, entries: g.entries, announced: true } });
+      }
+      if (req.method === "POST") {
+        if (!body.title) return send(res, 400, { error: "要填活動名稱" });
+        if (!body.channelId) return send(res, 400, { error: "要選一個 Discord 頻道" });
+        giveaways.push({ id: giveaways.length + 1, title: body.title, prize: body.prize || "", note: body.note || null, winners: Number(body.winners) || 1, ends_at: body.endsAt, status: "open", channel_id: body.channelId, message_id: "950000000000000099", entries: 0, winner_ids: [], winnerNames: [], url: "https://discord.com/channels/700000000000000001/800000000000000009/950000000000000099", created_at: new Date().toISOString() });
+        return send(res, 200, out());
+      }
+      if (req.method === "PATCH") {
+        if (!g || g.status !== "open") return send(res, 409, { error: "已經開獎或取消的抽獎不能改" });
+        for (const k of ["title", "prize", "note", "winners"]) if (body[k] !== undefined) g[k] = body[k];
+        if (body.endsAt) g.ends_at = body.endsAt;
+        return send(res, 200, out());
+      }
+    }
     if (p === "/api/admin/lives") {
       if (req.method === "GET") return send(res, 200, livesOut());
       if (req.method === "POST") {

@@ -727,3 +727,33 @@ alter table public.members add column if not exists joined_via text;
 --   後台把影片類型選「交易分享」就是 trade_share = true；原本的系統分享（course_host、course_part）資料留著，研究員看不到
 alter table public.videos add column if not exists trade_share boolean not null default false;
 create index if not exists videos_trade_share on public.videos (published_at desc) where trade_share;
+
+-- v1.39.0：Discord 抽獎（第一場是聖誕抽獎）。後台「活動」建立，機器人貼訊息和「參加抽獎」按鈕，排程（/api/cron/lives）到時間開獎
+--   status：open 進行中、drawing 開獎中（排程搶到這一場）、drawn 已開獎、cancelled 取消
+--   giveaway_entries：一個 Discord 帳號一場一筆（name 是按的時候的 Discord 顯示名稱，網站公布得獎者用）
+create table if not exists public.giveaways (
+  id bigserial primary key,
+  title text not null,
+  prize text not null default '',
+  note text,
+  winners int not null default 1 check (winners between 1 and 50),
+  ends_at timestamptz not null,
+  status text not null default 'open' check (status in ('open', 'drawing', 'drawn', 'cancelled')),
+  channel_id text,
+  message_id text,
+  entries int not null default 0,
+  winner_ids jsonb not null default '[]'::jsonb,
+  drawn_at timestamptz,
+  created_by text,
+  created_at timestamptz not null default now()
+);
+create index if not exists giveaways_status on public.giveaways (status, ends_at);
+alter table public.giveaways enable row level security;
+create table if not exists public.giveaway_entries (
+  giveaway_id bigint not null references public.giveaways (id) on delete cascade,
+  discord_user_id text not null,
+  name text not null default '',
+  at timestamptz not null default now(),
+  primary key (giveaway_id, discord_user_id)
+);
+alter table public.giveaway_entries enable row level security;

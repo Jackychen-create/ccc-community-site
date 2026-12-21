@@ -2,6 +2,7 @@
 //
 //   #videos   影片        videos.js、editor.js、upload.js
 //   #lives    直播預告    lives.js
+//   #events   活動        events.js（Discord 抽獎）
 //   #invites  實驗室密碼  invites.js
 //   #discord  Discord 審核  discord.js
 //   #members  研究員      members.js
@@ -24,6 +25,7 @@ import { loadInvites } from "./invites.js";
 import { loadDiscord } from "./discord.js";
 import { loadOneOnOne } from "./oneonone.js";
 import { loadLives } from "./lives.js";
+import { loadEvents } from "./events.js";
 import { loadMembers } from "./members.js";
 import { loadVolumes } from "./volumes.js";
 import { loadPay } from "./pay.js";
@@ -97,7 +99,7 @@ function loadBadges() {
 
 function route() {
   loadBadges();
-  const VIEWS = ["videos", "lives", "invites", "discord", "members", "volumes", "pay", "oneonone", "stats", "feedback", "followup", "chat", "bots", "health"];
+  const VIEWS = ["videos", "lives", "events", "invites", "discord", "members", "volumes", "pay", "oneonone", "stats", "feedback", "followup", "chat", "bots", "health"];
   const want = location.hash.slice(1);
   const view = VIEWS.includes(want) && canSeeView(state.me?.adminRole, want) ? want : "videos";
   document.querySelectorAll("[data-view-panel]").forEach((p) => (p.hidden = p.dataset.viewPanel !== view));
@@ -109,9 +111,10 @@ function route() {
     }
     else a.removeAttribute("aria-current");
   });
-  document.title = { videos: "影片", lives: "直播預告", invites: "實驗室密碼", discord: "Discord 審核", members: "研究員", volumes: "交易量", pay: "付費", oneonone: "一對一", stats: "觀看統計", feedback: "提問回報", followup: "待跟進", chat: "聊天統計", bots: "機器人", health: "網站狀況" }[view] + "｜後台管理";
+  document.title = { videos: "影片", lives: "直播預告", events: "活動", invites: "實驗室密碼", discord: "Discord 審核", members: "研究員", volumes: "交易量", pay: "付費", oneonone: "一對一", stats: "觀看統計", feedback: "提問回報", followup: "待跟進", chat: "聊天統計", bots: "機器人", health: "網站狀況" }[view] + "｜後台管理";
   if (view === "videos") loadVideos();
   if (view === "lives") loadLives();
+  if (view === "events") loadEvents();
   if (view === "invites") loadInvites();
   if (view === "discord") loadDiscord();
   if (view === "members") loadMembers();
