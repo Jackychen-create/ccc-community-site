@@ -18,6 +18,7 @@ import {
   approvedMessage, notInvitedMessage, rejectedMessage,
 } from "../lib/discord-flow.js";
 import { openTicket, ticketOf, closeTicket, personalCode } from "../lib/discord-ticket.js";
+import { JOIN_PREFIX as GIVEAWAY_JOIN, joinGiveaway } from "../lib/giveaway.js";
 import { WIKI_IDS, termReply, searchModal, searchReply, guideFor } from "../lib/discord-wiki.js";
 import { SUPPORT_TOPICS, supportModal, openSupport, openSupportOf, supportBlocked, claimSupport, claimedMessage, confirmCloseMessage, closeSupport } from "../lib/discord-support.js";
 
@@ -196,6 +197,12 @@ export default route({
 
     // 按鈕、選單
     if (i.type === 3) {
+      // ── 🎁 抽獎（server/lib/giveaway.js）：Discord 裡誰都可以按，一人一次，回覆只有自己看得到 ──
+      if (id.startsWith(GIVEAWAY_JOIN)) {
+        const gid = Number(id.slice(GIVEAWAY_JOIN.length));
+        const text = await joinGiveaway(gid, user).catch((e) => { console.error("giveaway join failed", e?.message); return "登記失敗，請過一下再按一次。"; });
+        return res.status(200).json(reply(text));
+      }
       // ── 📚 交易百科與頻道導覽（server/lib/discord-wiki.js）：誰都可以按，回覆只有自己看得到 ──
       if (id === WIKI_IDS.term) return res.status(200).json(termReply(i.data?.values?.[0]));
       if (id === WIKI_IDS.search) return res.status(200).json(searchModal());
