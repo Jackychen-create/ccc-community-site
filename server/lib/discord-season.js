@@ -166,12 +166,56 @@ export async function applyXmas(guildId, { labRoleId } = {}) {
   return { done, failed, giveawayChannelId: x.giveawayChannelId, wishChannelId: x.wishChannelId };
 }
 
+// ── 伺服器頭像、橫幅（聖誕版圖檔放在網站 /assets/xmas/，原本的圖先存起來，結束時換回去）──
+const SITE_ASSETS = "https://ccc-community-site.pages.dev/assets/xmas";
+const CDN = "https://cdn.discordapp.com";
+async function asDataUri(url, fetcher = fetch) {
+  const r = await fetcher(url, { signal: AbortSignal.timeout(15000) });
+  if (!r.ok) throw new Error(`讀不到圖片（${r.status}）`);
+  const type = r.headers.get("content-type") || "image/png";
+  const bytes = new Uint8Array(await r.arrayBuffer());
+  let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return `data:${type.split(";")[0]};base64,${btoa(bin)}`;
+}
+export async function applyArt(guildId, { fetcher = fetch, assets = SITE_ASSETS } = {}) {
+  const s = await getSeason();
+  const art = { ...(s.art || {}) };
+  const done = [], failed = [];
+  const g = await discordApi("GET", `/guilds/${guildId}`);
+  // 原本的圖只存一次（再按一次不會把聖誕版當成原本的）
+  if (!art.saved) {
+    try {
+      art.prevIcon = g.icon ? await asDataUri(`${CDN}/icons/${guildId}/${g.icon}.${g.icon.startsWith("a_") ? "gif" : "png"}?size=1024`, fetcher) : null;
+      art.prevBanner = g.banner ? await asDataUri(`${CDN}/banners/${guildId}/${g.banner}.${g.banner.startsWith("a_") ? "gif" : "png"}?size=2048`, fetcher) : null;
+      art.saved = true;
+    } catch (e) { failed.push(`先存原本的頭像失敗，沒有換：${e.message}`); return { done, failed }; }
+    await saveSeason({ ...s, art });
+  }
+  try { await discordApi("PATCH", `/guilds/${guildId}`, { icon: await asDataUri(`${assets}/discord-icon.png`, fetcher) }); art.iconOn = true; done.push("伺服器頭像換成聖誕版"); }
+  catch (e) { failed.push(`換頭像：${e.message}${e.status === 403 ? "（機器人要有「管理伺服器」權限）" : ""}`); }
+  if ((g.premium_tier || 0) >= 2) {
+    try { await discordApi("PATCH", `/guilds/${guildId}`, { banner: await asDataUri(`${assets}/discord-banner.jpg`, fetcher) }); art.bannerOn = true; done.push("伺服器橫幅換成聖誕版"); }
+    catch (e) { failed.push(`換橫幅：${e.message}`); }
+  } else done.push("伺服器加成還沒到第 2 級，沒辦法設橫幅，只換頭像");
+  await saveSeason({ ...(await getSeason()), art });
+  return { done, failed };
+}
+async function revertArt(guildId, s) {
+  const art = s.art || {};
+  if (!art.saved) return [];
+  const out = [];
+  if (art.iconOn) { await discordApi("PATCH", `/guilds/${guildId}`, { icon: art.prevIcon || null }); out.push("伺服器頭像換回原本的"); }
+  if (art.bannerOn) { await discordApi("PATCH", `/guilds/${guildId}`, { banner: art.prevBanner || null }); out.push("伺服器橫幅換回原本的"); }
+  return out;
+}
+
 // 結束：分類名字改回去、身分組顏色改回去、活動分類對大家隱藏
 export async function revertXmas(guildId) {
   const s = await getSeason();
   const x = { ...(s.xmas || {}) };
-  if (!x.on) return { done: [], failed: [], skipped: true };
+  if (!x.on && !s.art?.saved) return { done: [], failed: [], skipped: true };
   const done = [], failed = [];
+  try { done.push(...(await revertArt(guildId, s))); s.art = {}; } catch (e) { failed.push(`頭像／橫幅換回去：${e.message}`); }
   for (const [id, name] of Object.entries(x.categoryNames || {})) {
     try { await discordApi("PATCH", `/channels/${id}`, { name }); } catch (e) { if (e.status !== 404) failed.push(`分類 ${name}：${e.message}`); }
   }
@@ -185,7 +229,7 @@ export async function revertXmas(guildId) {
     catch (e) { if (e.status !== 404) failed.push(`收活動分類：${e.message}`); }
   }
   const next = { ...x, on: false, categoryNames: failed.length ? x.categoryNames : {}, roleColor: failed.length ? x.roleColor : undefined, revertedAt: new Date().toISOString() };
-  await saveSeason({ ...s, xmas: next });
+  await saveSeason({ ...s, xmas: next, art: s.art });
   return { done, failed };
 }
 
@@ -193,7 +237,7 @@ export async function revertXmas(guildId) {
 export async function runSeason(guildId, now = Date.now()) {
   if (!guildId || !xmasOver(now)) return null;
   const s = await getSeason();
-  if (!s.xmas?.on) return null;
+  if (!s.xmas?.on && !s.art?.saved) return null;
   return revertXmas(guildId);
 }
 
@@ -201,5 +245,5 @@ export async function runSeason(guildId, now = Date.now()) {
 export async function seasonPreview(guildId) {
   const channels = await listChannels(guildId);
   const s = await getSeason();
-  return { tidy: tidyPlan(channels), xmas: { on: !!s.xmas?.on, giveawayChannelId: s.xmas?.giveawayChannelId || null, categories: channels.filter((c) => c.type === 4).length }, tidyAt: s.tidyAt || null };
+  return { tidy: tidyPlan(channels), art: { on: !!(s.art?.iconOn || s.art?.bannerOn) }, xmas: { on: !!s.xmas?.on, giveawayChannelId: s.xmas?.giveawayChannelId || null, categories: channels.filter((c) => c.type === 4).length }, tidyAt: s.tidyAt || null };
 }

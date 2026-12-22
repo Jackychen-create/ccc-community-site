@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import http from "node:http";
 process.env.CCC_SEASON = "";
 const { setEnv } = await import("../server/lib/env.js");
-const { tidyPlan, wikiName, xmasPayload, isXmasSeason, xmasOver, applyTidy, applyXmas, revertXmas, runSeason, EVENT_CATEGORY, WIKI_CATEGORY } = await import("../server/lib/discord-season.js");
+const { tidyPlan, wikiName, xmasPayload, isXmasSeason, xmasOver, applyTidy, applyXmas, revertXmas, runSeason, applyArt, EVENT_CATEGORY, WIKI_CATEGORY } = await import("../server/lib/discord-season.js");
 
 let pass = 0, fail = 0;
 async function test(name, fn) { try { await fn(); pass++; console.log("PASS", name); } catch (e) { fail++; console.log("FAIL", name + "：" + e.message); } }
@@ -64,11 +64,15 @@ await test("聖誕期間：金色訊息換聖誕紅、頁尾加 🎄；其他顏
 let chans = server();
 const roles = [{ id: ROLE, name: "實驗室研究員", color: 0xcda45e }];
 const settings = [];
+const guild = { id: G, icon: "abc123", banner: null, premium_tier: 1 };
+const guildPatches = [];
 const disc = http.createServer(async (req, res) => {
   const body = await readJson(req); const u = req.url;
   const send = (d, s = 200) => { res.writeHead(s, { "Content-Type": "application/json" }); res.end(JSON.stringify(d)); };
   if (req.method === "GET" && u === `/guilds/${G}/channels`) return send(chans);
   if (req.method === "GET" && u === `/guilds/${G}/roles`) return send(roles);
+  if (req.method === "GET" && u === `/guilds/${G}`) return send(guild);
+  if (req.method === "PATCH" && u === `/guilds/${G}`) { guildPatches.push(body); return send(guild); }
   if (req.method === "PATCH" && u === `/guilds/${G}/roles/${ROLE}`) { Object.assign(roles[0], body); return send(roles[0]); }
   if (req.method === "POST" && u === `/guilds/${G}/channels`) { const c = { id: id(), position: 99, parent_id: null, ...body }; chans.push(c); return send(c); }
   if (req.method === "PATCH" && u === `/guilds/${G}/channels`) { if (body.filter((p) => "parent_id" in p).length > 1) return send({ code: 40009, message: "Only one channel can have a parent_id modified at a time" }, 400); for (const p of body) Object.assign(chans.find((c) => c.id === p.id), p); return send(null, 204); }
@@ -136,6 +140,24 @@ await test("聖誕期間再整理：分類名字有小圖也對得上，小圖�
   assert.ok(!chans.some((c) => c.name.startsWith("⚗️交易系統")), "空分類刪掉");
   await revertXmas(G);
   assert.ok(byName(WIKI_CATEGORY) && byName("🔬｜實驗室科技服務"), "改回去是整理後的名字");
+});
+
+await test("伺服器頭像換聖誕版：原本的圖先存起來，加成不到 2 級不換橫幅，12/27 換回去", async () => {
+  chans = server(); settings.length = 0; guildPatches.length = 0;
+  const seen = [];
+  const fetcher = async (url) => { seen.push(url); return new Response(new Uint8Array([1, 2, 3]), { headers: { "content-type": url.includes("cdn") ? "image/png" : "image/png" } }); };
+  await applyXmas(G, { labRoleId: ROLE });
+  const r = await applyArt(G, { fetcher, assets: "https://site.test/assets/xmas" });
+  assert.equal(r.failed.length, 0, r.failed.join("；"));
+  assert.ok(seen.some((u) => u.includes(`/icons/${G}/abc123.png`)), "先存原本的頭像");
+  assert.equal(guildPatches.length, 1); assert.match(guildPatches[0].icon, /^data:image\/png;base64,/);
+  assert.ok(r.done.some((x) => /加成/.test(x)));
+  await applyArt(G, { fetcher, assets: "https://site.test/assets/xmas" });
+  assert.equal(seen.filter((u) => u.includes("/icons/")).length, 1, "原本的圖只存一次");
+  guildPatches.length = 0;
+  const rv = await runSeason(G, Date.parse("2026-12-26T16:30:00Z"));
+  assert.equal(rv.failed.length, 0, rv.failed.join("；"));
+  assert.equal(guildPatches.length, 1); assert.equal(guildPatches[0].icon, "data:image/png;base64,AQID", "換回原本的頭像");
 });
 
 console.log(`\n${pass} 項通過，${fail} 項失敗`);
