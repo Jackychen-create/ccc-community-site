@@ -70,6 +70,12 @@ const SHOTS = require("path").join(__dirname, "output", "shots");
     await p.locator(".modal button:has-text('開獎')").click();
     await p.waitForSelector('tr[data-gw="1"] :text("已開獎")');
     check("後台：現在開獎後顯示得獎者", /研究員A/.test(await p.innerText('tr[data-gw="1"]')));
+    // v1.40.0：Discord 佈置
+    await p.waitForSelector("#dsPreview li");
+    check("Discord 佈置：預覽整理清單", /研究員-專屬公告 → 📢｜研究員專屬公告/.test(await p.innerText("#dsPreview")));
+    await p.click("#dsXmas"); await p.locator(".modal button:has-text('開始')").click();
+    await p.waitForSelector("#dsResult:has-text('聖誕活動')");
+    check("Discord 佈置：開聖誕後按鈕變成可以改回去", await p.isEnabled("#dsRevert") && !(await p.isEnabled("#dsXmas")));
     await c.close();
   }
 

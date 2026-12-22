@@ -1,7 +1,7 @@
 // 排程：開播前 30 分鐘在 Discord 公告下面提醒
 // 由 Supabase 的 pg_cron 每 5 分鐘呼叫，見 supabase/schema.sql v1.15
 // POST /api/cron/lives   Header：X-Cron-Secret = Cloudflare 環境變數 CRON_SECRET
-import { supabaseAdmin, route, cronAuthorized, announceLive, REMIND_BEFORE_MIN } from "../lib/index.js";
+import { supabaseAdmin, route, cronAuthorized, announceLive, REMIND_BEFORE_MIN, getDiscordSettings } from "../lib/index.js";
 import { maybeWeeklyReviews } from "../lib/reviews.js";
 import { flushAnnouncements } from "../lib/announce.js";
 import { runOnboarding } from "../lib/onboarding.js";
@@ -14,6 +14,7 @@ import { syncPanelMessage } from "../lib/discord-setup.js";
 import { syncWikiPanel } from "../lib/discord-wiki.js";
 import { runRebrand } from "../lib/rebrand.js";
 import { runGiveaways } from "../lib/giveaway.js";
+import { runSeason } from "../lib/discord-season.js";
 
 export default route({
   async POST(req, res) {
@@ -56,7 +57,9 @@ export default route({
     const avatar = await runRebrand(now).catch((e) => ({ ok: false, error: String(e?.message || e) }));
     // Discord 抽獎：時間到的開獎、進行中的更新參加人數（server/lib/giveaway.js）
     const giveaways = await runGiveaways(now).catch((e) => ({ ok: false, error: String(e?.message || e) }));
-    return res.status(200).json({ ok: true, due: (data || []).length, reminded, reviews, announced, onboarding, courseMail, exchangeRoles, okx, footers, panel, wiki, avatar, giveaways });
+    // 12/27 起 Discord 的聖誕佈置自動改回去（server/lib/discord-season.js）
+    const season = await getDiscordSettings().then((s) => runSeason(s.guildId)).catch((e) => ({ ok: false, error: String(e?.message || e) }));
+    return res.status(200).json({ ok: true, due: (data || []).length, reminded, reviews, announced, onboarding, courseMail, exchangeRoles, okx, footers, panel, wiki, avatar, giveaways, season });
   },
 });
 

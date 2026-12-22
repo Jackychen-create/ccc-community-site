@@ -2,6 +2,7 @@
 // 文件：https://discord.com/developers/docs/interactions/receiving-and-responding
 // 機器人跑在網站的 /api/discord/interactions（HTTP 互動，不用另外開主機）
 import { env, supabaseAdmin } from "./env.js";
+import { xmasPayload } from "./season.js";
 
 export const discordConfigured = () => !!(env.DISCORD_APP_ID && env.DISCORD_PUBLIC_KEY && env.DISCORD_BOT_TOKEN);
 
@@ -65,10 +66,11 @@ export async function discordApi(method, path, body) {
 
 export const addRole = (guildId, userId, roleId) => discordApi("PUT", `/guilds/${guildId}/members/${userId}/roles/${roleId}`);
 export const removeRole = (guildId, userId, roleId) => discordApi("DELETE", `/guilds/${guildId}/members/${userId}/roles/${roleId}`);
-export const sendMessage = (channelId, payload) => discordApi("POST", `/channels/${channelId}/messages`, payload);
-export const editMessage = (channelId, messageId, payload) => discordApi("PATCH", `/channels/${channelId}/messages/${messageId}`, payload);
+// 12/1–12/26 機器人訊息自動換聖誕版（season.js 的 xmasPayload：金色換聖誕紅、頁尾加 🎄）
+export const sendMessage = (channelId, payload) => discordApi("POST", `/channels/${channelId}/messages`, xmasPayload(payload));
+export const editMessage = (channelId, messageId, payload) => discordApi("PATCH", `/channels/${channelId}/messages/${messageId}`, xmasPayload(payload));
 // 回覆（先回「處理中」之後再改內容）
-export const editOriginal = (token, payload) => discordApi("PATCH", `/webhooks/${env.DISCORD_APP_ID}/${token}/messages/@original`, payload);
+export const editOriginal = (token, payload) => discordApi("PATCH", `/webhooks/${env.DISCORD_APP_ID}/${token}/messages/@original`, xmasPayload(payload));
 
 // 私訊；對方關掉私訊就算了，不影響審核
 export async function dm(userId, content) {

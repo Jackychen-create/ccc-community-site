@@ -14,6 +14,7 @@ export async function loadEvents() {
     data = await api("/api/admin/giveaways");
     loaded = true;
     render();
+    loadSeason();
   } catch (e) {
     fail(e);
   }
@@ -132,3 +133,39 @@ $("#gwSave").addEventListener("click", async () => {
     fail(e);
   }
 });
+
+// ── Discord 佈置（server/admin/discord-season.js）──
+let season = null;
+async function loadSeason() {
+  try { season = await api("/api/admin/discord-season"); renderSeason(); }
+  catch (e) { $("#dsPreview").textContent = e?.message || "讀不到 Discord"; }
+}
+function renderSeason() {
+  const t = season.tidy;
+  const box = $("#dsPreview");
+  const items = [...t.changes.map((c) => `${c.kind}：${c.from} → ${c.to}`), ...t.moves.map((m) => `搬到 ${m.to}：${m.name}`), ...(t.removeCategory ? [`刪掉空的分類：${t.removeCategory.name}`] : [])];
+  box.replaceChildren(
+    el("p", { text: items.length ? `整理會改 ${items.length} 項：` : "頻道已經整理好了，沒有要改的。" }),
+    items.length ? el("ul", { style: { margin: "6px 0 0 18px" } }, items.map((x) => el("li", { text: x }))) : null,
+    el("p", { style: { marginTop: "10px" }, text: season.xmas.on ? "聖誕佈置：開著（12/27 自動改回）" : "聖誕佈置：還沒開" }));
+  if (season.xmas.giveawayChannelId && !$("#gwChannel").value) $("#gwChannel").value = season.xmas.giveawayChannelId;
+  $("#dsTidy").disabled = !items.length;
+  $("#dsXmas").disabled = season.xmas.on;
+  $("#dsRevert").disabled = !season.xmas.on;
+}
+async function seasonAction(action, btn, confirm) {
+  if (confirm && !(await A.confirmDialog(confirm))) return;
+  A.setBusy(btn, true, "處理中…");
+  try {
+    const r = await api("/api/admin/discord-season", { method: "POST", body: { action } });
+    season = r.preview; renderSeason();
+    const res = r.result || {};
+    $("#dsResult").textContent = [...(res.done || []).map((x) => "✓ " + x), ...(res.failed || []).map((x) => "✗ " + x)].join("\n");
+    A.toast(res.failed?.length ? "有幾項沒改成功，看下面的說明" : "完成了");
+    if (action === "xmas") loadEvents();
+  } catch (e) { fail(e); }
+  A.setBusy(btn, false);
+}
+$("#dsTidy").addEventListener("click", (e) => seasonAction("tidy", e.currentTarget, { title: "整理頻道？", message: "照上面的清單改名、搬位置。整個 Discord 的人都會看到新名字；改之前的名字會存起來。", confirmText: "整理", cancelText: "先不要" }));
+$("#dsXmas").addEventListener("click", (e) => seasonAction("xmas", e.currentTarget, { title: "開聖誕佈置？", message: "最上面開「🎄｜聖誕活動」分類（🎁 聖誕抽獎、🎄 聖誕祝福），每個分類名字後面加聖誕小圖，研究員身分組換成聖誕紅。12/27 會自動改回去。", confirmText: "開始", cancelText: "先不要" }));
+$("#dsRevert").addEventListener("click", (e) => seasonAction("revert", e.currentTarget, { title: "聖誕佈置改回去？", message: "分類名字和研究員顏色改回原本的，聖誕活動分類收起來（訊息都留著）。", confirmText: "改回去", cancelText: "先不要" }));

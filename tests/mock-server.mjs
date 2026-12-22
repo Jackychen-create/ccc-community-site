@@ -111,6 +111,7 @@ const lives = [];
 let liveSeq = 0;
 // Discord 抽獎（v1.39.0）：一開始就有一場進行中的聖誕抽獎，網站上方會出現橫幅
 const giveaways = [{ id: 1, title: "CCC 聖誕抽獎", prize: "OnPlan X 一個月", note: null, winners: 3, ends_at: new Date(Date.now() + 3 * 86400e3).toISOString(), status: "open", channel_id: "800000000000000009", message_id: "950000000000000001", entries: 42, winner_ids: [], winnerNames: [], url: "https://discord.com/channels/700000000000000001/800000000000000009/950000000000000001", created_at: new Date().toISOString() }];
+const seasonState = { tidied: false, xmas: false };
 const gwEvent = () => { const g = [...giveaways].reverse().find((x) => x.status === "open" || x.status === "drawn"); return g ? { id: g.id, title: g.title, prize: g.prize, winners: g.winners, endsAt: g.ends_at, status: g.status, entries: g.entries, winnerNames: g.winnerNames, url: g.url } : null; };
 const liveNext = () => lives.filter((l) => l.status === "scheduled" && Date.parse(l.starts_at) >= Date.now() - 3 * 3600e3).sort((a, b) => a.starts_at.localeCompare(b.starts_at))[0] || null;
 const livesOut = (extra = {}) => ({ lives: lives.filter((l) => Date.parse(l.starts_at) >= Date.now() - 30 * 86400e3).sort((a, b) => a.starts_at.localeCompare(b.starts_at)), discord: { configured: true, channelId: "800000000000000004" }, ...extra });
@@ -677,6 +678,14 @@ const server = http.createServer(async (req, res) => {
     if (!admin) return send(res, 403, { error: "只有管理員可以使用後台" });
     if (!canUseApi(role, p.replace(/^\/api\//, ""), req.method)) return send(res, 403, { error: "這個功能只有主要管理員可以使用", code: "owner_only" });
 
+    if (p === "/api/admin/discord-season") {
+      const pv = () => ({ tidy: { changes: seasonState.tidied ? [] : [{ id: "1", kind: "頻道", from: "研究員-專屬公告", to: "📢｜研究員專屬公告" }], moves: [], removeCategory: null }, xmas: { on: seasonState.xmas, giveawayChannelId: seasonState.xmas ? "800000000000000009" : null, categories: 6 }, tidyAt: null });
+      if (req.method === "GET") return send(res, 200, pv());
+      if (body.action === "tidy") { seasonState.tidied = true; return send(res, 200, { result: { done: ["研究員-專屬公告 → 📢｜研究員專屬公告"], failed: [] }, preview: pv() }); }
+      if (body.action === "xmas") { seasonState.xmas = true; return send(res, 200, { result: { done: ["開分類 🎄｜聖誕活動"], failed: [] }, preview: pv() }); }
+      if (body.action === "revert") { seasonState.xmas = false; return send(res, 200, { result: { done: ["分類名字改回原本的"], failed: [] }, preview: pv() }); }
+      return send(res, 400, { error: "不認得的操作" });
+    }
     if (p === "/api/admin/giveaways") {
       const out = () => ({ giveaways: [...giveaways].reverse(), discord: { configured: true, guildId: "700000000000000001" }, channels: [{ id: "800000000000000009", name: "抽獎", category: "活動" }] });
       if (req.method === "GET") return send(res, 200, out());

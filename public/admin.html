@@ -117,7 +117,20 @@
         </div>
       </div>
       <div class="cols">
-        <div class="wide" id="gwTableBox"></div>
+        <div class="wide">
+          <div id="gwTableBox"></div>
+          <div class="card" id="dsBox" style="margin-top: 20px">
+            <h2>Discord 佈置</h2>
+            <p class="small muted" style="margin-top: 4px">頻道整理是永久的（只改名、搬位置，不刪有訊息的頻道）；聖誕佈置 12/27 會自動改回去。</p>
+            <div id="dsPreview" class="small" style="margin-top: 12px"></div>
+            <div class="actions" style="margin-top: 14px; flex-wrap: wrap">
+              <button class="btn sm" type="button" id="dsTidy">整理頻道</button>
+              <button class="btn sm primary" type="button" id="dsXmas">開聖誕佈置</button>
+              <button class="btn sm ghost" type="button" id="dsRevert">聖誕佈置改回去</button>
+            </div>
+            <p class="small" id="dsResult" style="margin-top: 12px; white-space: pre-line"></p>
+          </div>
+        </div>
         <div class="narrow card" id="gwFormBox">
           <h2 id="gwFormTitle">辦一場抽獎</h2>
           <label class="field"><span class="label">活動名稱</span>
