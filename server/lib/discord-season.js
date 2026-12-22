@@ -167,7 +167,7 @@ export async function applyXmas(guildId, { labRoleId } = {}) {
 }
 
 // ── 伺服器頭像、橫幅（聖誕版圖檔放在網站 /assets/xmas/，原本的圖先存起來，結束時換回去）──
-const SITE_ASSETS = "https://ccc-community-site.pages.dev/assets/xmas";
+const SITE_ASSETS = "https://ccc.onplanxtrade.com/assets/xmas";
 const CDN = "https://cdn.discordapp.com";
 async function asDataUri(url, fetcher = fetch) {
   const r = await fetcher(url, { signal: AbortSignal.timeout(15000) });

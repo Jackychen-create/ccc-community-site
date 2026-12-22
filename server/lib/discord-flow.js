@@ -8,7 +8,7 @@ import { EXCHANGES, needsName } from "../../public/assets/js/shared/rules.js";
 
 export const T = { PONG: 1, MESSAGE: 4, DEFER: 5, UPDATE: 7, MODAL: 9 }; // 回應類型
 export const EPHEMERAL = 64; // 只有按的人看得到
-export const SITE_URL = "https://ccc-community-site.pages.dev";
+export const SITE_URL = "https://ccc.onplanxtrade.com";
 // 實驗室培訓房（研究員專區）：2026-11-23 起跟介紹網站（首頁）分開，在 /lab
 export const LAB_URL = `${SITE_URL}/lab`;
 

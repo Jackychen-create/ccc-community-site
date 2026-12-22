@@ -47,7 +47,7 @@ export async function discordApi(method, path, body) {
   const headers = {
     Authorization: `Bot ${env.DISCORD_BOT_TOKEN}`,
     "Content-Type": "application/json",
-    "User-Agent": "DiscordBot (https://ccc-community-site.pages.dev, 1.0)",
+    "User-Agent": "DiscordBot (https://ccc.onplanxtrade.com, 1.0)",
   };
   if (method === "PUT" && path.includes("/roles/")) headers["X-Audit-Log-Reason"] = encodeURIComponent("CCC 實驗室審核通過");
   const res = await fetch(base + path, {

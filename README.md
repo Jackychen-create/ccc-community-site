@@ -2,7 +2,7 @@
 
 只給「實驗室研究員」看的直播留檔網站：研究員用實驗室密碼加入，看直播留檔、教學課程、下載教材、記筆記、提問；CCC、X、OC 三位管理員在 `/admin` 上傳影片、填交易量、回覆提問、追蹤研究員狀況。
 
-- 網址：https://ccc-community-site.pages.dev
+- 網址：https://ccc.onplanxtrade.com（2026-12-22 起；舊的 https://ccc-community-site.pages.dev 網頁會自動轉過來，/api/ 不轉）
 - 目前版本：看 `public/changelog.json` 最上面那則；上次上線的版本記在 `released.json`
 
 ## 用到的服務

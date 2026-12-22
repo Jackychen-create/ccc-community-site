@@ -75,7 +75,7 @@ await test("工作佇列：沒做過的先、卡住或失敗的過一陣子再�
 });
 await test("Discord 精華卡片：標題連到影片、重點、標的、章節、AI 提醒", () => {
   const e = highlightEmbed({ id: 7, title: "週三直播", hosts: ["CCC", "X"] }, { summary: "今天講 BTC", points: ["一"], tickers: [{ name: "BTC", note: "看多" }], chapters: [{ t: 0, title: "開場" }, { t: 330, title: "BTC" }] });
-  assert.equal(e.url, "https://ccc-community-site.pages.dev/lab#/v/7");
+  assert.equal(e.url, "https://ccc.onplanxtrade.com/lab#/v/7");
   assert.deepEqual(e.fields.map((f) => f.name), ["📌 重點", "🎯 提到的標的", "🧭 章節"]);
   assert.match(e.fields[2].value, /`5:30` BTC/);
   assert.match(e.footer.text, /整理內容可能有誤/);
@@ -84,7 +84,7 @@ await test("等級卡：@ 研究員（只允許 @ 他）、等級顏色和徽章
   const c = levelCard({ level: 2, discordId: "500000000000000001", streak: 5, badges: 3 });
   assert.match(c.content, /<@500000000000000001> 升上 \*\*第二級/);
   assert.deepEqual(c.allowed_mentions, { users: ["500000000000000001"] });
-  assert.equal(c.embeds[0].thumbnail.url, "https://ccc-community-site.pages.dev/assets/brand/tier2.png");
+  assert.equal(c.embeds[0].thumbnail.url, "https://ccc.onplanxtrade.com/assets/brand/tier2.png");
   assert.ok(c.embeds[0].fields.some((f) => /5/.test(f.value) && /連續/.test(f.name)));
   assert.doesNotMatch(JSON.stringify(c), /USDT|交易量/);
   const anon = levelCard({ level: 3 });

@@ -188,7 +188,7 @@ export async function postWithFiles(channelId, embeds, files, webhook = "") {
     ? await fetch(`${webhookBase(webhook)}?wait=true`, { method: "POST", body: form, signal: AbortSignal.timeout(15000) })
     : await fetch(`${base}/channels/${channelId}/messages`, {
       method: "POST",
-      headers: { Authorization: `Bot ${env.DISCORD_BOT_TOKEN}`, "User-Agent": "DiscordBot (https://ccc-community-site.pages.dev, 1.0)" },
+      headers: { Authorization: `Bot ${env.DISCORD_BOT_TOKEN}`, "User-Agent": "DiscordBot (https://ccc.onplanxtrade.com, 1.0)" },
       body: form,
       signal: AbortSignal.timeout(15000),
     });
