@@ -683,6 +683,7 @@ const server = http.createServer(async (req, res) => {
       if (req.method === "GET") return send(res, 200, pv());
       if (body.action === "tidy") { seasonState.tidied = true; return send(res, 200, { result: { done: ["研究員-專屬公告 → 📢｜研究員專屬公告"], failed: [] }, preview: pv() }); }
       if (body.action === "xmas") { seasonState.xmas = true; return send(res, 200, { result: { done: ["開分類 🎄｜聖誕活動"], failed: [] }, preview: pv() }); }
+      if (body.action === "art") return send(res, 200, { result: { done: ["伺服器頭像換成聖誕版"], failed: [] }, preview: pv() });
       if (body.action === "revert") { seasonState.xmas = false; return send(res, 200, { result: { done: ["分類名字改回原本的"], failed: [] }, preview: pv() }); }
       return send(res, 400, { error: "不認得的操作" });
     }

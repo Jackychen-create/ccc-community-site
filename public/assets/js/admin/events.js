@@ -151,7 +151,8 @@ function renderSeason() {
   if (season.xmas.giveawayChannelId && !$("#gwChannel").value) $("#gwChannel").value = season.xmas.giveawayChannelId;
   $("#dsTidy").disabled = !items.length;
   $("#dsXmas").disabled = season.xmas.on;
-  $("#dsRevert").disabled = !season.xmas.on;
+  $("#dsRevert").disabled = !season.xmas.on && !season.art?.on;
+  $("#dsArt").disabled = !!season.art?.on;
 }
 async function seasonAction(action, btn, confirm) {
   if (confirm && !(await A.confirmDialog(confirm))) return;
@@ -168,4 +169,5 @@ async function seasonAction(action, btn, confirm) {
 }
 $("#dsTidy").addEventListener("click", (e) => seasonAction("tidy", e.currentTarget, { title: "整理頻道？", message: "照上面的清單改名、搬位置。整個 Discord 的人都會看到新名字；改之前的名字會存起來。", confirmText: "整理", cancelText: "先不要" }));
 $("#dsXmas").addEventListener("click", (e) => seasonAction("xmas", e.currentTarget, { title: "開聖誕佈置？", message: "最上面開「🎄｜聖誕活動」分類（🎁 聖誕抽獎、🎄 聖誕祝福），每個分類名字後面加聖誕小圖，研究員身分組換成聖誕紅。12/27 會自動改回去。", confirmText: "開始", cancelText: "先不要" }));
+$("#dsArt").addEventListener("click", (e) => seasonAction("art", e.currentTarget, { title: "伺服器頭像換聖誕版？", message: "原本的頭像（和橫幅）會先存起來，12/27 自動換回去。橫幅要伺服器加成第 2 級才能換。", confirmText: "換", cancelText: "先不要" }));
 $("#dsRevert").addEventListener("click", (e) => seasonAction("revert", e.currentTarget, { title: "聖誕佈置改回去？", message: "分類名字和研究員顏色改回原本的，聖誕活動分類收起來（訊息都留著）。", confirmText: "改回去", cancelText: "先不要" }));
