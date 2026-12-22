@@ -71,9 +71,9 @@ const disc = http.createServer(async (req, res) => {
   if (req.method === "GET" && u === `/guilds/${G}/roles`) return send(roles);
   if (req.method === "PATCH" && u === `/guilds/${G}/roles/${ROLE}`) { Object.assign(roles[0], body); return send(roles[0]); }
   if (req.method === "POST" && u === `/guilds/${G}/channels`) { const c = { id: id(), position: 99, parent_id: null, ...body }; chans.push(c); return send(c); }
-  if (req.method === "PATCH" && u === `/guilds/${G}/channels`) { for (const p of body) Object.assign(chans.find((c) => c.id === p.id), p); return send(null, 204); }
+  if (req.method === "PATCH" && u === `/guilds/${G}/channels`) { if (body.filter((p) => "parent_id" in p).length > 1) return send({ code: 40009, message: "Only one channel can have a parent_id modified at a time" }, 400); for (const p of body) Object.assign(chans.find((c) => c.id === p.id), p); return send(null, 204); }
   const m = /^\/channels\/(\d+)$/.exec(u);
-  if (m && req.method === "PATCH") { const c = chans.find((x) => x.id === m[1]); Object.assign(c, body); return send(c); }
+  if (m && req.method === "PATCH") { const c = chans.find((x) => x.id === m[1]); if (!c) return send({ message: "Unknown Channel" }, 404); Object.assign(c, body); return send(c); }
   if (m && req.method === "DELETE") { chans = chans.filter((x) => x.id !== m[1]); return send({}); }
   send({ message: "not found" }, 404);
 });
@@ -125,6 +125,17 @@ await test("12/26 以前排程不動，12/27 自動改回：名字、顏色恢�
   assert.ok((BigInt(ev.permission_overwrites[0].deny) & (1n << 10n)) !== 0n, "活動分類對大家隱藏");
   assert.equal(await runSeason(G, Date.parse("2026-12-27T10:00:00Z")), null, "改回去之後不再動");
   assert.equal((await revertXmas(G)).skipped, true);
+});
+
+await test("聖誕期間再整理：分類名字有小圖也對得上，小圖保留", async () => {
+  chans = server(); settings.length = 0;
+  await applyXmas(G, { labRoleId: ROLE });
+  const r = await applyTidy(G);
+  assert.equal(r.failed.length, 0, r.failed.join("；"));
+  assert.ok(chans.some((c) => c.type === 4 && c.name.startsWith(WIKI_CATEGORY + " ")), "交易百科保留小圖");
+  assert.ok(!chans.some((c) => c.name.startsWith("⚗️交易系統")), "空分類刪掉");
+  await revertXmas(G);
+  assert.ok(byName(WIKI_CATEGORY) && byName("🔬｜實驗室科技服務"), "改回去是整理後的名字");
 });
 
 console.log(`\n${pass} 項通過，${fail} 項失敗`);
