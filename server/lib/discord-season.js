@@ -58,7 +58,10 @@ async function saveSeason(v) {
 const listChannels = (g) => discordApi("GET", `/guilds/${g}/channels`);
 
 // 整理：先算出要改什麼（preview 只回清單，apply 才真的改）
-export function tidyPlan(channels) {
+// 聖誕期間分類名字後面有小圖，比對時先拿掉
+export const plainName = (name) => String(name || "").replace(/ (🎄|❄️|🎁|⛄|🔔)$/u, "");
+export function tidyPlan(channels0) {
+  const channels = channels0.map((c) => (c.type === 4 ? { ...c, name: plainName(c.name) } : c));
   const byId = new Map(channels.map((c) => [c.id, c]));
   const cats = channels.filter((c) => c.type === 4);
   const changes = [];
@@ -84,16 +87,23 @@ export async function applyTidy(guildId) {
   for (const c of channels) if (!backup[c.id]) backup[c.id] = { name: c.name, parent_id: c.parent_id || null, position: c.position };
   await saveSeason({ ...s, tidyBackup: backup, tidyAt: new Date().toISOString() });
   const done = [], failed = [];
+  const raw = new Map(channels.map((c) => [c.id, c.name]));
   for (const ch of plan.changes) {
-    try { await discordApi("PATCH", `/channels/${ch.id}`, { name: ch.to }); done.push(`${ch.from} → ${ch.to}`); }
+    const deco = ch.kind === "分類" ? (raw.get(ch.id) || "").slice(plainName(raw.get(ch.id)).length) : "";
+    try {
+      await discordApi("PATCH", `/channels/${ch.id}`, { name: ch.to + deco }); done.push(`${ch.from} → ${ch.to}`);
+      if (deco) { const cur = await getSeason(); if (cur.xmas?.categoryNames?.[ch.id]) { cur.xmas.categoryNames[ch.id] = ch.to; await saveSeason(cur); } }
+    }
     catch (e) { failed.push(`${ch.from}：${e.message}`); }
   }
   if (plan.moves.length) {
-    const base = Math.max(0, ...channels.filter((c) => c.parent_id === plan.moves[0].parent_id).map((c) => c.position)) + 1;
-    try {
-      await discordApi("PATCH", `/guilds/${guildId}/channels`, plan.moves.map((m, i) => ({ id: m.id, parent_id: m.parent_id, position: base + i, lock_permissions: false })));
-      done.push(`${plan.moves.length} 個交易系統頻道移到 ${WIKI_CATEGORY}`);
-    } catch (e) { failed.push(`移動交易系統頻道：${e.message}`); }
+    // Discord 一次只能改一個頻道的分類，所以一個一個搬
+    let moved = 0;
+    for (const m of plan.moves) {
+      try { await discordApi("PATCH", `/channels/${m.id}`, { parent_id: m.parent_id, lock_permissions: false }); moved++; }
+      catch (e) { failed.push(`搬 ${m.name}：${e.message}`); }
+    }
+    if (moved) done.push(`${moved} 個交易系統頻道移到 ${WIKI_CATEGORY}`);
   }
   if (plan.removeCategory && !failed.length) {
     const left = (await listChannels(guildId)).filter((c) => c.parent_id === plan.removeCategory.id);
