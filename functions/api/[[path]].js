@@ -14,6 +14,7 @@ import videos from "../../server/videos.js";
 import publicVideo from "../../server/public-video.js";
 import event from "../../server/event.js";
 import adminGiveaways from "../../server/admin/giveaways.js";
+import adminDiscordSeason from "../../server/admin/discord-season.js";
 import publicMembership from "../../server/public-membership.js";
 import publicMarket from "../../server/public-market.js";
 import publicStats from "../../server/public-stats.js";
@@ -73,6 +74,7 @@ const ROUTES = {
   "public-video": publicVideo,
   "event": event,
   "admin/giveaways": adminGiveaways,
+  "admin/discord-season": adminDiscordSeason,
   "public-membership": publicMembership,
   "public-market": publicMarket,
   "public-stats": publicStats,
