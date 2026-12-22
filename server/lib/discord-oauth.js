@@ -9,6 +9,8 @@ import { linkedUserOfDiscord } from "./discord-link.js";
 import { roleWanted } from "./pay.js";
 
 export const OAUTH_TTL_MS = 10 * 60e3;
+// Discord 開發者後台登記的 OAuth 轉回網址還是舊網域；/api/ 不會被轉到新網域（functions/_middleware.js），所以照用
+// 之後在 Discord Developer Portal 加上 https://ccc.onplanxtrade.com/api/discord-oauth/callback，再設環境變數 DISCORD_OAUTH_REDIRECT 就能換
 const SITE = "https://ccc-community-site.pages.dev";
 export const redirectUri = () => (env.DISCORD_OAUTH_REDIRECT || `${SITE}/api/discord-oauth/callback`);
 export const oauthConfigured = () => !!(env.DISCORD_APP_ID && env.DISCORD_CLIENT_SECRET && env.DISCORD_BOT_TOKEN);

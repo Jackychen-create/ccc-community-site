@@ -360,7 +360,7 @@ await test("一鍵建立：分類＋三個頻道、權限、申請按鈕，不�
   assert.ok(BigInt(review.permission_overwrites.find((o) => o.id === GUILD_ID).deny) & (1n << 10n), "審核頻道 everyone 要看不到");
   const posts = calls.slice(before).filter((c) => c.method === "POST" && /\/messages$/.test(c.path));
   // v1.37.9：固定訊息改成帶去實驗室培訓房（網站貼 UID、Discord 授權），按鈕是連結
-  const isJoin = (c) => c.body.components?.[0]?.components?.[0]?.url === "https://ccc-community-site.pages.dev/lab";
+  const isJoin = (c) => c.body.components?.[0]?.components?.[0]?.url === "https://ccc.onplanxtrade.com/lab";
   assert.ok(posts.some(isJoin), "沒有「到實驗室培訓房加入」按鈕");
   const signup = posts.find(isJoin).body.components[1];
   assert.deepEqual(signup.components.map((b) => [b.style, b.label, b.url]), [[5, "BingX 註冊", "https://bingx.com/invite/CCC"]], "有填邀請連結的交易所要有註冊按鈕");

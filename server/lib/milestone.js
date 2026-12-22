@@ -8,7 +8,7 @@ import { isLegacyMember } from "../../public/assets/js/shared/rules.js";
 import { discordConfigured, dm } from "./discord.js";
 import { progressTo, fmtAmount, gapTo, isLots, tierName, tierInfo, MAX_TIER, EXCHANGES } from "../../public/assets/js/shared/rules.js";
 
-const SITE = "https://ccc-community-site.pages.dev";
+const SITE = "https://ccc.onplanxtrade.com";
 const md = (d) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
 const withUnit = (ex, n) => `${fmtAmount(ex, n)}${isLots(ex) ? "" : " USDT"}`;
 
