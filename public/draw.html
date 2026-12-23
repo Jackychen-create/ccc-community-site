@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-Hant" data-season="xmas">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#050806">
+<title>直播開獎｜CCC 交易實驗室</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600;900&family=Sofia+Sans+Semi+Condensed:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="/assets/draw.css">
+</head>
+<body>
+<!-- 直播開獎畫面（v1.42.0）：後台「活動」→「直播開獎畫面」打開，投到直播上。
+     按「開獎」（或空白鍵）→ 名字跑一陣子 → 一個一個揭曉得獎者；同時伺服器真的開獎，在 Discord 抽獎頻道公布、標記得獎者。
+     畫面上的跑名字只是動畫，得獎者以伺服器抽出的為準（server/lib/giveaway.js 的 drawGiveaway）。 -->
+<canvas id="snow" aria-hidden="true"></canvas>
+<main id="stage">
+  <p class="kicker">CCC 交易實驗室 · 聖誕直播</p>
+  <h1 id="title">CCC 聖誕抽獎</h1>
+  <p class="prize" id="prize"></p>
+  <div class="reel" id="reel" aria-live="polite"><span id="name">準備開獎</span></div>
+  <ol class="winners" id="winners" aria-label="得獎者"></ol>
+  <p class="meta" id="meta"></p>
+  <button type="button" id="go" class="go">開獎</button>
+  <p class="hint" id="hint">按「開獎」或空白鍵。開獎後會同時在 Discord 公布、標記得獎者。</p>
+</main>
+<div id="msg" class="msg" hidden></div>
+<script src="/vendor/supabase.js"></script>
+<script src="/config.js"></script>
+<script type="module" src="/assets/js/admin/draw.js"></script>
+</body>
+</html>

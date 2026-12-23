@@ -91,11 +91,31 @@
     });
   }
 
+  // 直播預告：7 天內的下一場（/api/event 的 live），倒數到開播，開播後 3 小時顯示「直播中」
+  function liveBar(lv) {
+    if (!lv || document.querySelector(".xmas-live")) return;
+    var bar = h("aside", "xmas-bar xmas-live"); bar.setAttribute("aria-label", "直播預告");
+    var inn = h("div", "xmas-bar-in"); bar.appendChild(inn);
+    var t = h("span", "xmas-seg ttl live-dot"); t.textContent = lv.title; inn.appendChild(t);
+    var w = h("span", "xmas-seg"); w.appendChild(h("span", "num", whenTW(lv.startsAt))); w.appendChild(document.createTextNode(" Discord 直播")); inn.appendChild(w);
+    var cd = h("span", "xmas-seg muted xmas-live-left"); inn.appendChild(cd);
+    var note = h("span", "xmas-seg muted", "完整錄影和講義研究員專屬"); inn.appendChild(note);
+    var tick = function () {
+      var ms = Date.parse(lv.startsAt) - Date.now();
+      document.querySelectorAll(".xmas-live-left").forEach(function (x) { x.textContent = ms > 0 ? left(ms).replace("開獎中", "") : "直播中"; });
+      document.querySelectorAll(".xmas-live .live-dot").forEach(function (x) { x.classList.toggle("on", ms <= 0); });
+    };
+    var heads = document.querySelectorAll("body > header.top, header.topbar");
+    if (!heads.length) document.body.prepend(bar);
+    heads.forEach(function (hd, i) { var b = i ? bar.cloneNode(true) : bar; var after = hd.nextElementSibling && hd.nextElementSibling.classList.contains("xmas-bar") ? hd.nextElementSibling : hd; after.parentNode.insertBefore(b, after.nextSibling); });
+    tick(); setInterval(tick, 30000);
+  }
+
   ready(function () {
     if (season) { snow(); star(); }
     fetch("/api/event", { headers: { Accept: "application/json" } })
       .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (j) { if (j && j.event) banner(j.event); })
+      .then(function (j) { if (j && j.event) banner(j.event); if (j && j.live) liveBar(j.live); })
       .catch(function () {});
   });
 })();

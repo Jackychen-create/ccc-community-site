@@ -1,4 +1,5 @@
 // 後台：活動（Discord 抽獎），只有主要管理員
+// GET    /api/admin/giveaways?entries=1        直播開獎畫面用：這場的參加名單（Discord 顯示名稱）
 // GET    /api/admin/giveaways                 所有抽獎（新的在前，附參加人數、Discord 訊息連結）＋ 可以貼的文字頻道
 // POST   /api/admin/giveaways { title, prize, note, winners, endsAt, channelId }   建立並貼到 Discord
 // PATCH  /api/admin/giveaways { id, title?, prize?, note?, winners?, endsAt? }      修改進行中的那場（Discord 訊息跟著改）
@@ -58,6 +59,18 @@ async function list() {
 export default route({
   async GET(req, res) {
     if (!(await requireAdmin(req, res))) return;
+    // 直播開獎畫面：這場的參加名單（Discord 顯示名稱），畫面上跑名字用
+    if (req.query?.entries) {
+      const id = toInt(req.query.entries);
+      const { data: g } = await supabaseAdmin.from("giveaways").select("*").eq("id", id).maybeSingle();
+      if (!g) return res.status(404).json({ error: "找不到這場抽獎" });
+      const { data: rows, error } = await supabaseAdmin.from("giveaway_entries").select("discord_user_id, name").eq("giveaway_id", id).limit(5000);
+      if (error) throw error;
+      const names = (rows || []).map((r) => r.name || "研究員");
+      let winnerNames = [];
+      if (g.winner_ids?.length) { const m = new Map((rows || []).map((r) => [r.discord_user_id, r.name])); winnerNames = g.winner_ids.map((x) => m.get(x) || "得獎者"); }
+      return res.status(200).json({ giveaway: { id: g.id, title: g.title, prize: g.prize, winners: g.winners, status: g.status, endsAt: g.ends_at }, names, winnerNames });
+    }
     return res.status(200).json(await list());
   },
 
