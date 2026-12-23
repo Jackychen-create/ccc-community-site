@@ -39,3 +39,8 @@ html[data-theme="paper"] .xmas-bar .num { margin: 0 .18em; color: #875B14; }
   .xmas-snow { display: none; }
   .xmas-star { animation: none; }
 }
+
+/* 直播預告列：接在抽獎橫幅下面，紅點在開播後亮起 */
+.xmas-live{background:linear-gradient(90deg,rgba(184,69,59,.2),rgba(10,10,10,.2) 55%)}
+.xmas-live .ttl::before{content:"●";color:#B8453B;text-shadow:none;margin-right:8px}
+.xmas-live .ttl.on::before{color:#FF5A4E;text-shadow:0 0 10px rgba(255,90,78,.8);animation:xmas-twinkle 1.4s ease-in-out infinite}

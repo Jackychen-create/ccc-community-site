@@ -151,3 +151,13 @@ export async function currentEvent(now = Date.now()) {
   }
   return { id: g.id, title: g.title, prize: g.prize || "", winners: g.winners, endsAt: g.ends_at, status: g.status === "drawing" ? "open" : g.status, entries, winnerNames: winners, url: messageUrl(g, s.guildId) };
 }
+
+// 網站橫幅用：接下來 7 天內最近的一場直播（直播預告排的，取消的不算），開播後 3 小時內也算「直播中」
+export async function nextLive(now = Date.now()) {
+  const { data, error } = await supabaseAdmin.from("lives").select("id, title, starts_at, hosts, status")
+    .eq("status", "scheduled").gte("starts_at", new Date(now - 3 * 3600e3).toISOString()).lte("starts_at", new Date(now + 7 * 86400e3).toISOString())
+    .order("starts_at", { ascending: true }).limit(1);
+  if (error) throw error;
+  const l = data?.[0];
+  return l ? { id: l.id, title: l.title, startsAt: l.starts_at, hosts: l.hosts || [], live: Date.parse(l.starts_at) <= now } : null;
+}

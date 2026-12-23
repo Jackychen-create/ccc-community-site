@@ -1,0 +1,32 @@
+/* 直播開獎畫面：深綠到黑的夜空、金色字、落雪；要在 1920×1080 的直播畫面上一眼看清楚 */
+:root { --gold: #E3C37A; --gold-2: #F5E2AE; --red: #C0463B; --ink: #F1EEE6; --ink-2: #A9A69E; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: radial-gradient(120% 90% at 50% 30%, #163427 0%, #0a1712 50%, #040605 100%); color: var(--ink);
+  font-family: "Noto Sans TC", system-ui, sans-serif; overflow: hidden; }
+#snow { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#stage { position: relative; z-index: 1; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 4vh 6vw; }
+.kicker { margin: 0; letter-spacing: .4em; font-size: clamp(13px, 1.3vw, 20px); color: var(--ink-2); }
+h1 { margin: 1.4vh 0 0; font-family: "Noto Serif TC", serif; font-weight: 900; font-size: clamp(40px, 6vw, 108px); letter-spacing: .06em;
+  color: var(--gold-2); text-shadow: 0 0 40px rgba(227, 195, 122, .35); }
+.prize { margin: 1.6vh 0 0; font-size: clamp(18px, 2vw, 34px); color: var(--ink); white-space: pre-line; }
+.prize b { color: var(--gold); }
+.reel { margin-top: 5vh; min-height: 1.3em; font-family: "Noto Serif TC", serif; font-weight: 900; font-size: clamp(46px, 7.2vw, 132px); letter-spacing: .04em; line-height: 1.2;
+  color: #fff; text-shadow: 0 0 30px rgba(255, 255, 255, .25); }
+.reel.rolling #name { color: var(--ink-2); text-shadow: none; }
+.reel.hit #name { color: var(--gold-2); text-shadow: 0 0 50px rgba(227, 195, 122, .8); animation: pop .6s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes pop { 0% { transform: scale(.7); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+.winners { list-style: none; margin: 3vh 0 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 1.2vh 3vw; min-height: 2em; }
+.winners li { font-size: clamp(20px, 2.2vw, 40px); color: var(--gold); white-space: nowrap; animation: pop .5s ease-out; }
+.winners li::before { content: "🎁 "; }
+.meta { margin: 3vh 0 0; font-size: clamp(14px, 1.3vw, 22px); color: var(--ink-2); }
+.meta .num { font-family: "Sofia Sans Semi Condensed", sans-serif; font-variant-numeric: tabular-nums; color: var(--ink); font-weight: 600; }
+.go { margin-top: 4vh; border: 0; border-radius: 999px; padding: 1.4vh 5vw; font: 700 clamp(18px, 1.8vw, 30px)/1.4 "Noto Sans TC", sans-serif; letter-spacing: .3em;
+  color: #16120A; background: linear-gradient(180deg, var(--gold-2), var(--gold)); box-shadow: 0 0 40px -6px rgba(227, 195, 122, .8); cursor: pointer; }
+.go:hover { filter: brightness(1.06); }
+.go:focus-visible { outline: 3px solid var(--gold-2); outline-offset: 5px; }
+.go[disabled] { opacity: .5; cursor: default; }
+.hint { margin: 2vh 0 0; font-size: clamp(12px, 1vw, 16px); color: var(--ink-2); }
+body.done .go, body.done .hint { display: none; }
+.msg { position: fixed; left: 50%; bottom: 4vh; transform: translateX(-50%); z-index: 2; padding: 12px 20px; border-radius: 10px; background: rgba(192, 70, 59, .9); color: #fff; font-size: 16px; }
+@media (prefers-reduced-motion: reduce) { .reel.hit #name, .winners li { animation: none; } }

@@ -52,6 +52,7 @@ function render() {
           el("td", { "data-label": "狀態" }, el("span", { class: "pill " + st[1] }, el("span", { class: "dot" }), st[0])),
           el("td", null, open ? el("div", { class: "actions" },
             el("button", { class: "btn sm", type: "button", onclick: () => startEdit(g) }, icon("edit"), "修改"),
+            el("a", { class: "btn sm primary", href: `/draw.html?id=${g.id}`, target: "_blank", rel: "noopener", text: "直播開獎畫面" }),
             el("button", { class: "btn sm", type: "button", text: "現在開獎", onclick: () => drawNow(g) }),
             el("button", { class: "btn sm ghost danger", type: "button", text: "取消", onclick: () => cancel(g) })) : null));
       })))));
