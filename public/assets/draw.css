@@ -14,8 +14,8 @@ h1 { margin: 1.4vh 0 0; font-family: "Noto Serif TC", serif; font-weight: 900; f
 .reel { margin-top: 5vh; min-height: 1.3em; font-family: "Noto Serif TC", serif; font-weight: 900; font-size: clamp(46px, 7.2vw, 132px); letter-spacing: .04em; line-height: 1.2;
   color: #fff; text-shadow: 0 0 30px rgba(255, 255, 255, .25); }
 .reel.rolling #name { color: var(--ink-2); text-shadow: none; }
-.reel.hit #name { color: var(--gold-2); text-shadow: 0 0 50px rgba(227, 195, 122, .8); animation: pop .6s cubic-bezier(.2, 1.6, .4, 1); }
-@keyframes pop { 0% { transform: scale(.7); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+.reel.hit #name { color: var(--gold-2); text-shadow: 0 0 50px rgba(227, 195, 122, .8); animation: pop .7s cubic-bezier(.16, 1, .3, 1); }
+@keyframes pop { 0% { transform: scale(.88); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
 .winners { list-style: none; margin: 3vh 0 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 1.2vh 3vw; min-height: 2em; }
 .winners li { font-size: clamp(20px, 2.2vw, 40px); color: var(--gold); white-space: nowrap; animation: pop .5s ease-out; }
 .winners li::before { content: "🎁 "; }
