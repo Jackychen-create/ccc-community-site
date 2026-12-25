@@ -166,29 +166,32 @@ function renderVolumes() {
   });
 }
 
-// 會員制度：設定哪一天起改成單位制（累計每 20 萬解鎖一份系統分享）
+// 會員制度：登入門檻（v1.43.0）——那天起每人每一輪要達到多少交易量才能用研究員網站
+// （單位制 v1.37.0 起停用，這裡不再顯示）
 function membershipBar() {
   if (!membership) return null;
-  const input = el("input", { type: "date", class: "input", value: membership.unitFrom || "", "aria-label": "單位制開始日期", style: { width: "170px" } });
-  const status = membership.on
-    ? `現在是單位制（${membership.unitFrom} 起）：累計交易量每 ${UNIT_USDT / 1e4} 萬解鎖一份系統分享、${ONE_ON_ONE_USDT / 1e4} 萬可以一對一，直播紀錄加入就能看。`
-    : membership.unitFrom
-    ? `${membership.unitFrom} 起改成單位制，在那之前照三級制度。`
-    : "現在是三級制度。設定日期後，那天起改成單位制（累計每 20 萬解鎖一份系統分享）。";
-  const save = async (v, btn) => {
+  const date = el("input", { type: "date", class: "input", value: membership.gateFrom || "", "aria-label": "登入門檻開始日期", style: { width: "170px" } });
+  const amt = el("input", { type: "number", class: "input num", min: "100", step: "1000", value: String(membership.gateUsdt || 10000), "aria-label": "每一輪的門檻（USDT）", style: { width: "120px" } });
+  const usdt = fmtAmount("", membership.gateUsdt || 10000);
+  const status = membership.gateOn
+    ? `開著（${membership.gateFrom} 起）：每人每一輪任一間交易所 ${usdt} USDT 才能用網站，沒達到的下一輪鎖起來。第一輪、贈送名額、手動給等級的人不受影響。`
+    : membership.gateFrom
+    ? `${membership.gateFrom} 起開始，在那之前網站照舊全開。`
+    : "關著：網站全開，不看交易量。設定日期後，那天起每一輪要達到門檻才能用。";
+  const save = async (body, btn, msg) => {
     A.setBusy(btn, true);
     try {
-      membership = await api("/api/admin/membership", { method: "PUT", body: { unitFrom: v } });
-      A.toast(v ? `已設定：${v} 起改成單位制` : "已取消，維持三級制度");
+      membership = await api("/api/admin/membership", { method: "PUT", body });
+      A.toast(msg);
       markMembersStale();
       loadVolumes();
     } catch (e) { fail(e); } finally { A.setBusy(btn, false); }
   };
-  const setBtn = el("button", { class: "btn sm", type: "button", text: "儲存日期", onclick: () => save(input.value, setBtn) });
-  const clearBtn = membership.unitFrom ? el("button", { class: "btn sm ghost", type: "button", text: "取消", onclick: () => save("", clearBtn) }) : null;
+  const setBtn = el("button", { class: "btn sm", type: "button", text: "儲存", onclick: () => save({ gateFrom: date.value, gateUsdt: Number(amt.value) }, setBtn, date.value ? `已設定：${date.value} 起每一輪 ${fmtAmount("", Number(amt.value))} USDT` : "已儲存門檻金額（還沒設開始日期）") });
+  const clearBtn = membership.gateFrom ? el("button", { class: "btn sm ghost", type: "button", text: "關掉門檻", onclick: () => save({ gateFrom: "" }, clearBtn, "已關掉，網站全開") }) : null;
   return el("div", { class: "vol-mship", style: { display: "flex", alignItems: "center", flexWrap: "wrap", gap: "8px 12px", marginBottom: "12px", padding: "10px 14px", border: "1px solid var(--line)", borderRadius: "10px" } },
-    el("b", { text: "會員制度" }), el("span", { class: "muted small", text: status, style: { flex: "1 1 320px" } }),
-    input, setBtn, clearBtn);
+    el("b", { text: "登入門檻" }), el("span", { class: "muted small", text: status, style: { flex: "1 1 320px" } }),
+    el("label", { class: "small muted", text: "每一輪" }), amt, el("span", { class: "small muted", text: "USDT，從" }), date, setBtn, clearBtn);
 }
 
 // 自動同步狀態：每間交易所一列（設定好了沒、綁定幾位、上次同步）、一顆「立即同步」

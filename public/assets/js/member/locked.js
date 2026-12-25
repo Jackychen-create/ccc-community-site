@@ -4,7 +4,7 @@ import { $, el } from "../core/index.js";
 import { state, SITE } from "./state.js";
 import { showPage } from "./views.js";
 import { md } from "./format.js";
-import { TIERS, SITE_TIER, tierName, tierRuleText, gapTo } from "../shared/rules.js";
+import { TIERS, SITE_TIER, tierName, tierRuleText, gapTo, gateGap, gateRuleText, fmtAmount } from "../shared/rules.js";
 
 export const locked = () => !!state.me && !state.me.isAdmin && (state.me.tier ?? 0) < SITE_TIER;
 
@@ -21,6 +21,20 @@ export function openLocked() {
   const v = state.me.volume;
   const tier = state.me.tier ?? 0;
   const invites = Object.entries(state.me.invites || {});
+  const signup = invites.length ? el("div", { class: "lock-signup" },
+    el("div", { class: "small", text: "還沒有交易所帳號？用 CCC 的邀請連結註冊，交易量才算得到：" }),
+    el("div", { class: "chips" }, ...invites.map(([ex, url]) => el("a", { class: "btn sm", href: url, target: "_blank", rel: "noopener", text: SIGNUP[ex] || ex })))) : null;
+  // 登入門檻（v1.43.0）：只有一個門檻，達到就自動打開
+  if (v?.gate) {
+    const gap = gateGap(v.amounts || {}, v.gate.usdt);
+    return $("#grid").replaceChildren(el("div", { class: "lock-page" },
+      el("div", { class: "lock-hero" },
+        el("span", { class: "pill" }, "研究員網站已鎖起來"),
+        el("h2", { text: `這一輪交易量 ${fmtAmount("", v.gate.usdt)} USDT，網站就回來` }),
+        el("p", { class: "sub", text: `上一輪的交易量沒有達到門檻。這一輪（${md(v.periodStart)}～${md(v.periodEnd)}）${gateRuleText(v.gate.usdt, v.exchanges)}，網站會自動打開，可以用到 ${md(v.nextEnd)}。${v.amounts ? `目前還差 ${fmtAmount("", gap)} USDT。` : "這一輪還沒有交易量。"}` })),
+      el("p", { class: "small muted", text: "交易量每天自動更新（Bybit、BingX、OKX），要先在右邊「我的資格」填好交易所 UID。Discord 會員直播、提問照常可以用。" }),
+      signup));
+  }
   $("#grid").replaceChildren(el("div", { class: "lock-page" },
     el("div", { class: "lock-hero" },
       el("span", { class: "pill" }, `你現在是${tierName(tier)}`),
@@ -35,7 +49,5 @@ export function openLocked() {
         el("div", { class: "tier-goal num", text: tierRuleText(t.tier) }),
         el("ul", null, ...t.perks.map((x) => el("li", { text: x })))))),
     el("p", { class: "small muted", text: "每人從加入那天起算，一輪一個月；這一輪達到第幾級，下一輪就是第幾級。交易量每天自動更新（Bybit、BingX、OKX）。會員直播的時間看右邊的「下一場直播」和 Discord「研究員專屬公告」。" }),
-    invites.length ? el("div", { class: "lock-signup" },
-      el("div", { class: "small", text: "還沒有交易所帳號？用 CCC 的邀請連結註冊，交易量才算得到：" }),
-      el("div", { class: "chips" }, ...invites.map(([ex, url]) => el("a", { class: "btn sm", href: url, target: "_blank", rel: "noopener", text: SIGNUP[ex] || ex })))) : null));
+    signup));
 }

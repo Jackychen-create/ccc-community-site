@@ -3,7 +3,7 @@ import { $, el, icons, fmtRel, api, sb, modal, confirmDialog, setBusy, toast, cf
 import { state } from "./state.js";
 import { emblem, levelUp } from "./levelup.js";
 import { DAY, md } from "./format.js";
-import { UNIT_USDT, ONE_ON_ONE_USDT, COURSE_PARTS, AUTO_EXCHANGES, TIERS, MAX_TIER, SITE_TIER, tierName, tierInfo, tierRuleText, goalFor, fmtAmount, gapTo, progressTo, isLots, addDays, TRADFI_NOTE, cleanExId, exIdOk, exIdError, VOLUME_TIERS_ON } from "../shared/rules.js";
+import { UNIT_USDT, ONE_ON_ONE_USDT, COURSE_PARTS, AUTO_EXCHANGES, TIERS, MAX_TIER, SITE_TIER, tierName, tierInfo, tierRuleText, goalFor, fmtAmount, gapTo, progressTo, isLots, addDays, TRADFI_NOTE, cleanExId, exIdOk, exIdError, VOLUME_TIERS_ON, gateGap, gateRuleText } from "../shared/rules.js";
 
 const twToday = () => new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
 const withUnit = (ex, n) => `${fmtAmount(ex, n)}${isLots(ex) ? "" : " USDT"}`;
@@ -14,6 +14,7 @@ export const targetTier = (v) => (v.cycleTier < v.tier ? v.tier : Math.min(MAX_T
 export function renderAccessBanner() {
   const v = state.me?.volume;
   const box = $("#accessBanner");
+  if (v?.gate && !state.me.free) return gateBanner(box, v); // v1.43.0：登入門檻
   if (!VOLUME_TIERS_ON && !v?.paid) return (box.hidden = true); // v1.37.0：沒有交易量門檻，不用提醒
   if (!v || state.me.free || v.unit || v.paid) return (box.hidden = true); // 單位制只會往上、付費制看「我的方案」，不用提醒
   if (v.tier === 0) {
@@ -30,11 +31,51 @@ export function renderAccessBanner() {
     el("span", { class: "muted", text: `這一輪${gapTo(v.amounts || {}, v.tier, v.exchanges)}就能保住；沒達到的話，${md(addDays(v.tierUntil, 1))} 起是${tierName(v.cycleTier)}。` }));
 }
 
+// 登入門檻（v1.43.0）：這一輪還沒達到、7 天內網站就會鎖起來 → 上方提醒（已經鎖起來的看首頁的說明）
+function gateBanner(box, v) {
+  const g = v.gate;
+  if (!g.open || g.reached || !v.tierUntil) return (box.hidden = true);
+  const days = Math.round((Date.parse(v.tierUntil) - Date.parse(twToday())) / DAY);
+  if (days > 7) return (box.hidden = true);
+  box.hidden = false;
+  box.replaceChildren(el("span", { html: icons.clock }),
+    el("span", { text: days <= 0 ? `研究員網站今天（${md(v.tierUntil)}）是最後一天。` : `研究員網站可以用到 ${md(v.tierUntil)}，還有 ${days} 天。` }),
+    el("span", { class: "muted", text: `這一輪（${md(v.periodEnd)} 前）還差 ${fmtAmount("", gateGap(v.amounts || {}, g.usdt))} USDT，達到就能用到 ${md(v.nextEnd)}。` }));
+}
+
+// 右欄：登入門檻（v1.43.0）——這一輪的交易量、還差多少、交易所 UID
+function gatePanel(v) {
+  const g = v.gate;
+  const gap = gateGap(v.amounts || {}, g.usdt);
+  const status = g.reached
+    ? `這一輪已經達到，網站可以用到 ${md(v.nextEnd)}。`
+    : g.open
+    ? `這一輪還差 ${fmtAmount("", gap)} USDT（${md(v.periodEnd)} 前），達到就能用到 ${md(v.nextEnd)}。` + (v.tierUntil ? `沒達到的話，${md(addDays(v.tierUntil, 1))} 起網站會鎖起來。` : "")
+    : `這一輪還差 ${fmtAmount("", gap)} USDT，達到就會自動打開。`;
+  return [
+    el("div", { class: "panel-head", style: { padding: "14px 18px" } },
+      el("div", null, el("h2", { text: "我的資格" }), el("div", { class: "small muted num vol-range", text: `這一輪 ${md(v.periodStart)}～${md(v.periodEnd)}` })),
+      el("span", { class: "pill" + (g.open ? " good" : "") }, el("span", { class: "dot" }), g.open ? "可以使用" : "已鎖起來")),
+    el("p", { class: "small tier-status", text: status }),
+    el("div", { class: "vol-rows" },
+      ...v.exchanges.map((ex) => {
+        const n = Number(v.amounts?.[ex] || 0);
+        return el("div", { class: "vol-row" + (n >= g.usdt ? " ok" : "") },
+          el("span", { class: "vol-ex", text: ex }),
+          el("span", { class: "num vol-n", text: `${fmtAmount(ex, n)}／${fmtAmount(ex, g.usdt)}` }),
+          el("span", { class: "track" }, el("i", { style: { width: Math.min(100, (n / g.usdt) * 100) + "%" } })));
+      })),
+    linkRows(),
+    el("p", { class: "small muted vol-note", text: `從加入那天起算，每一輪一個月；這一輪${gateRuleText(g.usdt, v.exchanges)}，下一輪就能繼續用。` + (v.updatedAt ? `上次更新：${fmtRel(v.updatedAt)}。` : "交易量每天自動更新。") + (v.exchanges.includes("Bybit") ? TRADFI_NOTE : "") }),
+  ];
+}
+
 // 右欄：我的等級＋這一輪的交易量（每人從加入那天起算，一輪一個月；OKX、Bybit、BingX 綁定 UID 後每天自動更新）
 export function renderVolPanel() {
   const box = $("#volPanel");
   const v = state.me?.volume;
   if (!v) return (box.hidden = true);
+  if (v.gate && !state.me.free) { box.hidden = false; return box.replaceChildren(...gatePanel(v)); } // v1.43.0：登入門檻
   if (!VOLUME_TIERS_ON && !v.paid) return (box.hidden = true); // v1.37.0：沒有等級、交易量，右欄不放「我的等級」
   box.hidden = false;
   // 贈送名額：一直是第二級；交易所 UID 想填再填
@@ -247,7 +288,7 @@ let uidRequiredOpen = false; // 一定要填的視窗已經開了（或在等）
 export function promptUidIfMissing() {
   const me = state.me;
   if (!me?.links || me.isAdmin || me.free || me.volume?.paid) return; // 贈送名額、付費制（v1.28.0）不用填
-  if (!VOLUME_TIERS_ON) return; // v1.37.0：交易量不影響什麼，不再追著要 UID
+  if (!VOLUME_TIERS_ON && !me.volume?.gate) return; // v1.37.0：交易量不影響什麼，不再追著要 UID（v1.43.0 登入門檻開著就要）
   const missing = !me.links.some((l) => l.uid) && !me.legacyLink;
   if (!missing) return;
   try {

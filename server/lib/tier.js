@@ -2,9 +2,20 @@
 // 看「上一輪」和「這一輪」的交易量，加上管理員手動給的等級（members.min_tier、min_tier_until）
 import { supabaseAdmin } from "./env.js";
 import { twDate, todayTW } from "./dates.js";
-import { tierStatus, periodOf, prevPeriod, SITE_TIER, MAX_TIER, usdtEquiv, unitStatus, unitTier, VOLUME_TIERS_ON, openTier } from "../../public/assets/js/shared/rules.js";
-import { unitOn } from "./membership.js";
+import { tierStatus, periodOf, prevPeriod, SITE_TIER, MAX_TIER, usdtEquiv, unitStatus, unitTier, VOLUME_TIERS_ON, openTier, isGateOn, gateStatus } from "../../public/assets/js/shared/rules.js";
+import { unitOn, getMembership } from "./membership.js";
 import { memberPaid, paidFor } from "./pay.js";
+
+// 登入門檻（v1.43.0）：後台設了 gateFrom、今天已經過了那天 → { from, usdt }；沒設或讀不到 → null（照舊全開）
+export async function gateOn(today = todayTW()) {
+  const m = await getMembership().catch(() => ({}));
+  const gate = { from: m.gateFrom || null, usdt: m.gateUsdt || null };
+  return isGateOn(gate, today) ? gate : null;
+}
+const gateFromRows = (member, rows, today, gate) => {
+  const by = new Map(rows.filter((r) => r.user_id === undefined || r.user_id === member.user_id).map((r) => [r.period_start, r.amounts || {}]));
+  return gateStatus({ anchor: twDate(member.created_at), today, amountsOf: (s) => by.get(s) || {}, override: overrideOf(member), gate });
+};
 
 export const overrideOf = (m) => (m?.min_tier ? { tier: m.min_tier, until: m.min_tier_until || null } : null);
 
@@ -26,7 +37,17 @@ export async function memberTier(member, today = todayTW()) {
   // 付費制（v1.28.0）：付費的研究員看月費和買了哪幾集；照舊的人往下照原本的規則
   const paid = await memberPaid(member, today);
   if (paid) return paid;
-  if (!VOLUME_TIERS_ON) return member.free ? freeStatus(member, today) : openTier(twDate(member.created_at), today); // v1.37.0：不看交易量
+  if (!VOLUME_TIERS_ON) {
+    if (member.free) return freeStatus(member, today);
+    const gate = await gateOn(today); // v1.43.0：登入門檻
+    if (!gate) return openTier(twDate(member.created_at), today); // v1.37.0：不看交易量
+    const anchor = twDate(member.created_at);
+    const cur = periodOf(anchor, today);
+    const prev = prevPeriod(anchor, cur);
+    const { data, error } = await supabaseAdmin.from("volumes").select("period_start, amounts").eq("user_id", member.user_id).in("period_start", [cur.start, prev?.start].filter(Boolean));
+    if (error) throw error;
+    return gateFromRows(member, data || [], today, gate);
+  }
   if (await unitOn(today)) {
     const { data, error } = await supabaseAdmin.from("volumes").select("amounts").eq("user_id", member.user_id);
     if (error) throw error;
@@ -45,8 +66,12 @@ export async function memberTier(member, today = todayTW()) {
 
 // 很多人一次算（後台列表用）：volRows 是這些人的交易量（至少含上一輪、這一輪）
 // unit＝單位制（volRows 要含這個人全部的輪）
-export function tierFromRows(member, volRows, today = todayTW(), unit = false) {
-  if (!VOLUME_TIERS_ON) return member.free ? freeStatus(member, today) : openTier(twDate(member.created_at), today); // v1.37.0：不看交易量
+// gate＝登入門檻（gateOn 的結果；null＝照舊全開）
+export function tierFromRows(member, volRows, today = todayTW(), unit = false, gate = null) {
+  if (!VOLUME_TIERS_ON) {
+    if (member.free) return freeStatus(member, today);
+    return gate ? gateFromRows(member, volRows, today, gate) : openTier(twDate(member.created_at), today); // v1.37.0：不看交易量
+  }
   if (unit) return unitFromRows(member, volRows.filter((r) => r.user_id === member.user_id), today);
   if (member.free) return freeStatus(member, today);
   const by = new Map(volRows.filter((r) => r.user_id === member.user_id).map((r) => [r.period_start, r.amounts || {}]));
@@ -60,8 +85,9 @@ export async function tiersFor(members, today = todayTW()) {
   if (!ids.length) return new Map();
   const paid = await paidFor(members, today); // 付費的研究員（照舊的不在裡面）
   const unit = await unitOn(today);
+  const gate = VOLUME_TIERS_ON ? null : await gateOn(today);
   const since = unit ? "2000-01-01" : new Date(Date.parse(today + "T00:00:00Z") - 70 * 86400e3).toISOString().slice(0, 10); // 單位制要全部的輪
   const { data, error } = await supabaseAdmin.from("volumes").select("user_id, period_start, amounts").in("user_id", ids).gte("period_start", since);
   if (error) throw error;
-  return new Map(members.map((m) => [m.user_id, paid.get(m.user_id) || tierFromRows(m, data || [], today, unit)]));
+  return new Map(members.map((m) => [m.user_id, paid.get(m.user_id) || tierFromRows(m, data || [], today, unit, gate)]));
 }
