@@ -46,6 +46,9 @@ function render() {
           el("td", { "data-label": "活動" }, el("b", { text: g.title }),
             el("div", { class: "small", text: `獎品：${g.prize || "還沒填"}｜${g.winners} 名` }),
             g.winnerNames?.length ? el("div", { class: "small", text: `得獎：${g.winnerNames.join("、")}` }) : null,
+            g.status === "drawn" && g.winner_ids?.length ? el("details", { class: "small" }, el("summary", { text: "有人讓出獎品，重抽" }),
+              el("div", { class: "actions", style: { marginTop: "6px" } }, g.winner_ids.map((id, i) =>
+                el("button", { class: "btn sm", type: "button", text: `${i + 1}. ${g.winnerNames[i] || id}`, onclick: () => reroll(g, id, i) })))) : null,
             g.url ? el("a", { class: "small", href: g.url, target: "_blank", rel: "noopener", text: "打開 Discord 訊息" }) : null),
           el("td", { "data-label": "開獎" }, el("span", { class: "num", text: when(g.drawn_at || g.ends_at) })),
           el("td", { "data-label": "參加" }, el("b", { class: "num", text: String(g.entries || 0) }), " 人"),
@@ -98,6 +101,17 @@ async function drawNow(g) {
     render();
     const r = data.result;
     A.toast(r?.winners?.length ? `開獎了，抽出 ${r.winners.length} 位${r.announced ? "，已在 Discord 公布" : "，但 Discord 公布失敗"}` : "開獎了，但沒有人參加");
+  } catch (e) { fail(e); }
+}
+
+async function reroll(g, userId, i) {
+  const name = g.winnerNames[i] || userId;
+  const ok = await A.confirmDialog({ title: `重抽第 ${i + 1} 位？`, message: `「${name}」會從得獎名單拿掉，從其他參加的人重新抽 1 位補上，馬上在 Discord 公布並標記。重抽後不能改回來。`, confirmText: "重抽", cancelText: "先不要" });
+  if (!ok) return;
+  try {
+    data = await api("/api/admin/giveaways", { method: "POST", body: { id: g.id, action: "reroll", userId } });
+    render();
+    A.toast(`重抽好了，第 ${i + 1} 位是 ${data.result.name}${data.result.announced ? "，已在 Discord 公布" : "，但 Discord 公布失敗"}`);
   } catch (e) { fail(e); }
 }
 

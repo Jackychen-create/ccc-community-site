@@ -61,6 +61,7 @@ const supa = http.createServer(async (req, res) => {
     const out = [];
     for (const it of Array.isArray(body) ? body : [body]) {
       if (table === "giveaway_entries" && rows.some((r) => r.giveaway_id === it.giveaway_id && r.discord_user_id === it.discord_user_id)) { if (ignore) continue; return send([], 409); }
+      if (table === "settings") { const had = rows.find((r) => r.key === it.key); if (had) { Object.assign(had, it); out.push(had); continue; } }
       const row = table === "giveaways" ? { id: ++seq, message_id: null, winner_ids: [], drawn_at: null, note: null, created_at: new Date().toISOString(), ...it } : { at: new Date().toISOString(), ...it };
       rows.push(row); out.push(row);
     }
@@ -207,6 +208,24 @@ await test("網站橫幅：開獎後顯示得獎者的 Discord 名稱", async ()
   const ev = (await call(event, { route: "event" })).body.event;
   assert.equal(ev.status, "drawn"); assert.equal(ev.winnerNames.length, 2);
   assert.ok(ev.winnerNames.every((n) => /^研究員\d$/.test(n)));
+});
+await test("得獎者讓出獎品 → 原名次重抽，讓出的人和其他得獎者不會再中", async () => {
+  const g = () => db.giveaways.find((x) => x.id === gid);
+  const [first, keep] = g().winner_ids;
+  const re = (userId) => call(adminGiveaways, { method: "POST", body: { id: gid, action: "reroll", userId } });
+  assert.equal((await re("999")).statusCode, 409, "不在名單裡");
+  assert.equal(g().status, "drawn");
+  const before = calls.length, gone = new Set([first]);
+  for (let k = 0; k < 3; k++) { // 5 人、2 位得獎：最多重抽 3 次
+    const cur = g().winner_ids[0];
+    const r = await re(cur); gone.add(cur);
+    assert.equal(r.statusCode, 200, JSON.stringify(r.body)); assert.equal(r.body.result.place, 1);
+    assert.equal(g().winner_ids[1], keep); assert.ok(!gone.has(g().winner_ids[0]) && g().winner_ids[0] !== keep);
+  }
+  assert.equal((await re(g().winner_ids[0])).statusCode, 409, "沒人可以抽了");
+  assert.equal(g().status, "drawn"); assert.equal(g().winner_ids.length, 2);
+  const ann = calls.slice(before).find((c) => c.method === "POST" && c.path === `/channels/${CH}/messages`);
+  assert.match(ann.body.content, /遞補第 1 位/); assert.equal(ann.body.allowed_mentions.users.length, 1);
 });
 await test("現在開獎、取消", async () => {
   const r = await call(adminGiveaways, { method: "POST", body: { title: "加碼", prize: "USDT", winners: 1, endsAt: inMin(30), channelId: CH } });
