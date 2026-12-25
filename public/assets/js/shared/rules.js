@@ -211,6 +211,43 @@ export const paidPartOpen = (p, part) => !!p && p.parts.includes(Number(part));
 // 綠界的訂單編號：英數字 20 字以內
 export const PAY_ITEMS = { monthly: "月費（直播、直播紀錄）", part: (n) => `系統分享第 ${n} 集（CCC、X）` };
 
+// ── 登入門檻（2026-12-25，v1.43.0）──
+// 後台「交易量」設定 gateFrom（日期）和 gateUsdt（預設 1 萬）：那天起研究員網站要交易量才能用，取代三級制度（只有一個門檻）
+// 每人從加入那天起算一輪一個月（periodOf）：這一輪任一間交易所達到 gateUsdt → 這一輪剩下的時間和「下一輪」都能用
+//   上一輪有達到 → 這一輪能用；都沒達到 → 鎖起來，首頁只剩「這一輪還差多少」（交易量一達到就自動打開）
+// 不用達標也能用：第一輪（剛加入）、贈送名額、管理員手動給等級的人（members.min_tier，到 min_tier_until）
+// 開始那天所在的那一輪照舊能用（大家先有一輪的時間累積），下一輪起才看上一輪的交易量
+// 能用＝等級當第二級（SITE_TIER，網站內容全開）；鎖起來＝0
+export const GATE_USDT = 10000;
+export const isGateOn = (gate, today) => !!gate && isYmd(gate.from) && today >= gate.from;
+export const gateUsdtOf = (gate) => (Number(gate?.usdt) > 0 ? Number(gate.usdt) : GATE_USDT);
+// 任一間交易所達到門檻
+export const gateReached = (amounts, usdt) => EXCHANGES.some((ex) => !isLots(ex) && Number(amounts?.[ex] || 0) >= usdt);
+// 離門檻最近的那間還差多少（USDT）
+export function gateGap(amounts, usdt) {
+  const best = Math.max(0, ...EXCHANGES.filter((ex) => !isLots(ex)).map((ex) => Number(amounts?.[ex] || 0)));
+  return Math.max(0, usdt - best);
+}
+export const gateRuleText = (usdt, exchanges = EXCHANGES) => `${exchanges.filter((ex) => !isLots(ex)).join("、")} 任一間 ${fmtAmount("", usdt)} USDT`;
+//   回傳 { tier, until, cycleTier, period, gate: { usdt, from, reached, open } }
+export function gateStatus({ anchor, today, amountsOf, override = null, gate }) {
+  const usdt = gateUsdtOf(gate);
+  const period = periodOf(anchor, today);
+  const prev = prevPeriod(anchor, period);
+  const next = nextPeriod(anchor, period);
+  const reached = gateReached(amountsOf(period.start), usdt);
+  const carried = !prev || period.start <= gate.from || gateReached(amountsOf(prev.start), usdt);
+  const ov = !!override?.tier && (!override.until || override.until >= today);
+  const open = reached || carried || ov;
+  const ends = [];
+  if (reached) ends.push(next.end);
+  if (carried) ends.push(period.end);
+  if (ov) ends.push(override.until || null);
+  const until = !open ? null : ends.includes(null) ? null : ends.sort().pop();
+  const tier = open ? SITE_TIER : 0;
+  return { tier, until, cycleTier: reached ? SITE_TIER : 0, period, gate: { usdt, from: gate.from, reached, open } };
+}
+
 // ── 一對一交流（第三級，2026-10-18）──
 // 第三級的研究員每個月（台灣時間的月份）從主講裡選一位（OC 2026-11-09 停止合作後是 CCC、X 二選一）；每位主講一個月最多 5 位
 // 選同一位的超過 5 位 → 照這一輪的交易量排（換算成「到第三級門檻的幾倍」），前 5 位確定、其他候補（可以改選別位）

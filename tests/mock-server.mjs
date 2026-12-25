@@ -7,7 +7,7 @@ import crypto from "node:crypto";
 // 規則跟正式網站讀同一份
 import { canUseApi } from "../public/assets/js/shared/roles.js";
 import { BOTS as BOT_LIST, GROUPS as BOT_GROUPS } from "../supabase/functions/bots/registry.js";
-import { EXCHANGES, AUTO_EXCHANGES as REAL_AUTO, addDays, periodOf, nextPeriod, prevPeriod, COURSE_HOSTS as CH, courseUnlockDate, courseWeek, cleanExId, exIdOk, exIdError, needsName, cleanAccountName, accountNameOk, ACCOUNT_NAME_ERROR, BADGES, earnedBadges, themeUnlocked, courseTierOk, courseSkipSchedule, tierOf, tierStatus, FIRST_CYCLE_TIER, progressTo, tierName, tierRuleText, gapTo, TIERS, rankOneOnOne, oneOnOneScore, ONE_ON_ONE_HOSTS, ONE_ON_ONE_CAP, fmtAmount, streakOf, bestStreakOf, weekOf, QUESTS, isPaidOn, isLegacyMember, paidStatus, paidPartOpen, addMonths, PAY_ITEMS, VOLUME_TIERS_ON } from "../public/assets/js/shared/rules.js";
+import { EXCHANGES, AUTO_EXCHANGES as REAL_AUTO, addDays, periodOf, nextPeriod, prevPeriod, COURSE_HOSTS as CH, courseUnlockDate, courseWeek, cleanExId, exIdOk, exIdError, needsName, cleanAccountName, accountNameOk, ACCOUNT_NAME_ERROR, BADGES, earnedBadges, themeUnlocked, courseTierOk, courseSkipSchedule, tierOf, tierStatus, FIRST_CYCLE_TIER, progressTo, tierName, tierRuleText, gapTo, TIERS, rankOneOnOne, oneOnOneScore, ONE_ON_ONE_HOSTS, ONE_ON_ONE_CAP, fmtAmount, streakOf, bestStreakOf, weekOf, QUESTS, isPaidOn, isLegacyMember, paidStatus, paidPartOpen, addMonths, PAY_ITEMS, VOLUME_TIERS_ON, isGateOn, gateStatus, GATE_USDT } from "../public/assets/js/shared/rules.js";
 
 const PORT = Number(process.env.PORT || 4321);
 const ROOT = path.join(path.dirname(new URL(import.meta.url).pathname), "..");
@@ -103,7 +103,7 @@ const accNames = new Map(); // `${ex}:${user_id}` → 開戶姓名（目前沒�
 const legacyUm = new Map(); // user_id → 以前填的 UM 帳號（UM 2026-11-16 撤掉，資料庫還留著）
 // 模擬伺服器裡 OKX 當作「還沒設定 API Key」：跟以前一樣管理員手填（正式網站 2026-11-10 起 OKX 也自動）
 const AUTO_EXCHANGES = REAL_AUTO.filter((ex) => ex !== "OKX");
-const mockMembership = { unitFrom: null };
+const mockMembership = { unitFrom: null, gateFrom: null, gateUsdt: null }; // v1.43.0 登入門檻
 const INVITED = { BingX: { "88880001": 3500000 }, Bybit: { "77770001": 1500000 } };
 const syncLast = {};
 // 直播預告（假的 Discord：只記下發了什麼）
@@ -161,7 +161,9 @@ const paidOf = (m) => {
   return paidStatus({ subUntil, parts: mine.filter((o) => o.kind === "part" && o.status === "paid").map((o) => o.part), today: TODAY() });
 };
 const tierM = (m) => { const pd = paidOf(m); return pd ? { tier: pd.tier, until: pd.sub ? pd.subUntil : null, cycleTier: pd.tier, period: curP(m), paid: pd } : tierM0(m); };
-const tierM0 = (m) => !VOLUME_TIERS_ON ? { tier: 2, until: null, cycleTier: 2, period: curP(m), ...(m.free ? { free: true } : {}) } : m.free ? { tier: 2, until: null, cycleTier: 2, period: curP(m), free: true } : tierStatus({ anchor: anchorOf(m), today: TODAY(), amountsOf: (st) => vols.get(m.user_id + ":" + st)?.amounts || {}, override: m.min_tier ? { tier: m.min_tier, until: m.min_tier_until || null } : null });
+// v1.43.0 登入門檻：後台設了日期就照 gateStatus 算（跟真的伺服器一樣）
+const gateM = () => { const g = { from: mockMembership.gateFrom, usdt: mockMembership.gateUsdt }; return isGateOn(g, TODAY()) ? g : null; };
+const tierM0 = (m) => !VOLUME_TIERS_ON && !m.free && gateM() ? gateStatus({ anchor: anchorOf(m), today: TODAY(), amountsOf: (st) => vols.get(m.user_id + ":" + st)?.amounts || {}, override: m.min_tier ? { tier: m.min_tier, until: m.min_tier_until || null } : null, gate: gateM() }) : !VOLUME_TIERS_ON ? { tier: 2, until: null, cycleTier: 2, period: curP(m), ...(m.free ? { free: true } : {}) } : m.free ? { tier: 2, until: null, cycleTier: 2, period: curP(m), free: true } : tierStatus({ anchor: anchorOf(m), today: TODAY(), amountsOf: (st) => vols.get(m.user_id + ":" + st)?.amounts || {}, override: m.min_tier ? { tier: m.min_tier, until: m.min_tier_until || null } : null });
 const clampDay = (d, p) => (d < p.start ? p.start : d > p.end ? p.end : d);
 // 進度里程碑：`${user_id}:${period_start}:${level}` → { seen }
 const msRows = new Map();
@@ -495,7 +497,7 @@ const server = http.createServer(async (req, res) => {
         mrow.notify = body.notify;
         return send(res, 200, { ok: true, notify: body.notify });
       }
-      return send(res, 200, { links: mrow ? EXCHANGES.map((ex) => ({ exchange: ex, auto: AUTO_EXCHANGES.includes(ex), enabled: true, uid: autoLinks[ex].get(mrow.user_id) || null, accountName: accNames.get(`${ex}:${mrow.user_id}`) || null, needsName: needsName(ex), boundAt: null })) : null, feedbackUnread: feedback.filter((x) => x.user_id === u.id && x.seen_reply === false).length, email: String(u.email).endsWith("@users.ccc-community-site.pages.dev") ? mrow?.email || "研究員" : u.email, isAdmin: admin, adminRole: admin ? role : null, tier: mrow ? ts.tier : null, streak: mrow ? checkinM(mrow) : null, legacyLink: mrow ? legacyUm.has(mrow.user_id) : false, invites: mrow ? Object.fromEntries(Object.entries(discordSettings.invites || {}).filter(([ex, x]) => EXCHANGES.includes(ex) && /^https:\/\//.test(String(x)))) : {}, free: !!mrow?.free, theme: mrow?.theme || null, notify: mrow ? mrow.notify !== false : null, discord: mrow ? { linked: dcLinks.has(mrow.user_id), name: dcLinks.get(mrow.user_id)?.name || "" } : null, nextLive: (() => { const l = liveNext(); return l ? { title: l.title, startsAt: l.starts_at, hosts: l.hosts || [], note: l.note, link: l.link } : null; })(), volume: mrow ? (() => { const p = curP(mrow); const v = vols.get(mrow.user_id + ":" + p.start); return { periodStart: p.start, periodEnd: p.end, nextEnd: nextPeriod(anchorOf(mrow), p).end, exchanges: EX, amounts: v?.amounts || null, updatedAt: v?.updated_at || null, tier: ts.tier, tierUntil: ts.until, cycleTier: ts.cycleTier, paid: ts.paid || null, milestone: mrow.free || ts.paid ? null : msUnseen(mrow, p) }; })() : null });
+      return send(res, 200, { links: mrow ? EXCHANGES.map((ex) => ({ exchange: ex, auto: AUTO_EXCHANGES.includes(ex), enabled: true, uid: autoLinks[ex].get(mrow.user_id) || null, accountName: accNames.get(`${ex}:${mrow.user_id}`) || null, needsName: needsName(ex), boundAt: null })) : null, feedbackUnread: feedback.filter((x) => x.user_id === u.id && x.seen_reply === false).length, email: String(u.email).endsWith("@users.ccc-community-site.pages.dev") ? mrow?.email || "研究員" : u.email, isAdmin: admin, adminRole: admin ? role : null, tier: mrow ? ts.tier : null, streak: mrow ? checkinM(mrow) : null, legacyLink: mrow ? legacyUm.has(mrow.user_id) : false, invites: mrow ? Object.fromEntries(Object.entries(discordSettings.invites || {}).filter(([ex, x]) => EXCHANGES.includes(ex) && /^https:\/\//.test(String(x)))) : {}, free: !!mrow?.free, theme: mrow?.theme || null, notify: mrow ? mrow.notify !== false : null, discord: mrow ? { linked: dcLinks.has(mrow.user_id), name: dcLinks.get(mrow.user_id)?.name || "" } : null, nextLive: (() => { const l = liveNext(); return l ? { title: l.title, startsAt: l.starts_at, hosts: l.hosts || [], note: l.note, link: l.link } : null; })(), volume: mrow ? (() => { const p = curP(mrow); const v = vols.get(mrow.user_id + ":" + p.start); return { periodStart: p.start, periodEnd: p.end, nextEnd: nextPeriod(anchorOf(mrow), p).end, exchanges: EX, amounts: v?.amounts || null, updatedAt: v?.updated_at || null, tier: ts.tier, tierUntil: ts.until, cycleTier: ts.cycleTier, gate: ts.gate || null, paid: ts.paid || null, milestone: mrow.free || ts.paid ? null : msUnseen(mrow, p) }; })() : null });
     }
     if (p === "/api/badges") {
       const all = BADGES.map(({ id, icon, name, desc }) => ({ id, icon, name, desc }));
@@ -965,8 +967,12 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true, messageId: "900000000000000001" });
     }
     if (p === "/api/admin/membership") { // 會員制度（v1.26.34）：假伺服器只記日期，照舊用三級制度
-      if (req.method === "PUT") mockMembership.unitFrom = body.unitFrom || null;
-      return send(res, 200, { unitFrom: mockMembership.unitFrom, on: false, today: new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10) });
+      if (req.method === "PUT") {
+        if (body.unitFrom !== undefined) mockMembership.unitFrom = body.unitFrom || null;
+        if (body.gateFrom !== undefined) mockMembership.gateFrom = body.gateFrom || null;
+        if (body.gateUsdt !== undefined) mockMembership.gateUsdt = Number(body.gateUsdt) || null;
+      }
+      return send(res, 200, { unitFrom: mockMembership.unitFrom, on: false, gateFrom: mockMembership.gateFrom, gateUsdt: mockMembership.gateUsdt || GATE_USDT, gateOn: !!gateM(), today: TODAY() });
     }
     if (p === "/api/admin/sync") {
       const overview = () => Object.fromEntries(AUTO_EXCHANGES.map((ex) => [ex, { configured: true, linked: autoLinks[ex].size, last: syncLast[ex] || null }]));
