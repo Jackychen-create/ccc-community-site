@@ -6,7 +6,7 @@
 // POST   /api/admin/giveaways { id, action: "draw" }     現在就開獎
 // POST   /api/admin/giveaways { id, action: "cancel" }   取消（訊息改成已取消，按鈕關掉）
 import { supabaseAdmin, requireAdmin, readBody, route, toInt, cleanText, discordConfigured, getDiscordSettings, discordApi, sendMessage, isSnowflake } from "../lib/index.js";
-import { giveawayMessage, countEntries, refreshMessage, drawGiveaway, messageUrl, TITLE_MAX, PRIZE_MAX, NOTE_MAX, WINNERS_MAX } from "../lib/giveaway.js";
+import { giveawayMessage, countEntries, refreshMessage, drawGiveaway, rerollWinner, messageUrl, TITLE_MAX, PRIZE_MAX, NOTE_MAX, WINNERS_MAX } from "../lib/giveaway.js";
 
 const DAY = 86400e3;
 
@@ -86,6 +86,13 @@ export default route({
         const r = await drawGiveaway(id);
         if (!r.ok) return res.status(409).json({ error: r.error });
         return res.status(200).json({ ...(await list()), result: r });
+      }
+      if (b.action === "reroll") {
+        const r = await rerollWinner(id, String(b.userId || ""));
+        if (!r.ok) return res.status(409).json({ error: r.error });
+        const out = await list();
+        const i = out.giveaways.find((x) => x.id === id)?.winnerNames?.[r.place - 1];
+        return res.status(200).json({ ...out, result: { ...r, name: i || "" } });
       }
       if (b.action === "cancel") {
         if (g.status !== "open") return res.status(409).json({ error: "只能取消進行中的抽獎" });

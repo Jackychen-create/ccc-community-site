@@ -161,3 +161,39 @@ export async function nextLive(now = Date.now()) {
   const l = data?.[0];
   return l ? { id: l.id, title: l.title, startsAt: l.starts_at, hosts: l.hosts || [], live: Date.parse(l.starts_at) <= now } : null;
 }
+
+// 有得獎者把獎讓出來 → 從其他參加者重抽 1 位，補在同一個名次（獎品照名次算）
+// 已經得獎的、讓出來過的（settings 的 giveaway_declined）都不會再被抽到
+const DECLINED_KEY = "giveaway_declined";
+export async function rerollWinner(id, userId) {
+  const { data: g } = await supabaseAdmin.from("giveaways").update({ status: "drawing" }).eq("id", id).eq("status", "drawn").select("*").maybeSingle();
+  if (!g) return { ok: false, error: "只有已經開獎的抽獎可以重抽" };
+  const back = () => supabaseAdmin.from("giveaways").update({ status: "drawn" }).eq("id", g.id).eq("status", "drawing");
+  try {
+    const old = g.winner_ids || [];
+    const at = old.indexOf(userId);
+    if (at < 0) { await back(); return { ok: false, error: "這個人不在得獎名單裡" }; }
+    const { data: st, error: e1 } = await supabaseAdmin.from("settings").select("value").eq("key", DECLINED_KEY).maybeSingle();
+    if (e1) throw e1;
+    const all = st?.value || {};
+    const declined = [...new Set([...(all[g.id] || []), userId])];
+    const { data: rows, error } = await supabaseAdmin.from("giveaway_entries").select("discord_user_id").eq("giveaway_id", g.id).limit(100000);
+    if (error) throw error;
+    const out = new Set([...old, ...declined]);
+    const [winner] = pickWinners((rows || []).map((r) => r.discord_user_id).filter((x) => !out.has(x)), 1);
+    if (!winner) { await back(); return { ok: false, error: "沒有其他參加的人可以抽了" }; }
+    const { error: e2 } = await supabaseAdmin.from("settings").upsert({ key: DECLINED_KEY, value: { ...all, [g.id]: declined } }, { onConflict: "key" });
+    if (e2) throw e2;
+    const winners = old.map((x, i) => (i === at ? winner : x));
+    const { error: e3 } = await supabaseAdmin.from("giveaways").update({ status: "drawn", winner_ids: winners }).eq("id", g.id);
+    if (e3) throw e3;
+    let announced = false;
+    if (g.channel_id) {
+      await refreshMessage({ ...g, status: "drawn", winner_ids: winners }, g.entries).catch((e) => console.error("giveaway edit failed", e?.message));
+      const text = `🎁 **${g.title}** 有一位得獎者把獎讓出來，重新抽出 1 位：恭喜 <@${winner}> 遞補第 ${at + 1} 位！\n獎品：${g.prize || "獎品稍後公布"}\n請在 3 天內開客服單或私訊管理員領獎。`;
+      await sendMessage(g.channel_id, { content: text, allowed_mentions: { users: [winner] }, ...(g.message_id ? { message_reference: { message_id: g.message_id, fail_if_not_exists: false } } : {}) })
+        .then(() => (announced = true)).catch((e) => console.error("giveaway announce failed", e?.message));
+    }
+    return { ok: true, winner, place: at + 1, announced };
+  } catch (e) { await back(); throw e; }
+}

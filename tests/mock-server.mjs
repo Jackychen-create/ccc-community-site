@@ -700,6 +700,12 @@ const server = http.createServer(async (req, res) => {
       const g = giveaways.find((x) => x.id === Number(body.id));
       if (req.method === "POST" && body.action) {
         if (!g) return send(res, 404, { error: "找不到這場抽獎" });
+        if (body.action === "reroll") {
+          const i = (g.winner_ids || []).indexOf(body.userId);
+          if (g.status !== "drawn" || i < 0) return send(res, 409, { error: "這個人不在得獎名單裡" });
+          g.winner_ids[i] = "600000000000000002"; g.winnerNames[i] = "研究員B";
+          return send(res, 200, { ...out(), result: { ok: true, winner: g.winner_ids[i], place: i + 1, name: "研究員B", announced: true } });
+        }
         if (g.status !== "open") return send(res, 409, { error: "這場不是進行中" });
         if (body.action === "cancel") { g.status = "cancelled"; return send(res, 200, out()); }
         g.status = "drawn"; g.drawn_at = new Date().toISOString(); g.winnerNames = ["研究員A"]; g.winner_ids = ["600000000000000001"];
