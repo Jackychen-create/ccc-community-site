@@ -38,9 +38,23 @@ const errs = [];
     await c.close();
   }
 
-  // 2. 第一段就完全送不出去 → 提示 CORS（不是「傳到一半斷線」）
+  // 1b. v1.43.2：第一段一開始閃斷 2 次 → 自動重試，最後照樣傳完，不會直接說 CORS
   {
     const [c, p] = await ctx();
+    await c.addInitScript(() => { window.__cccRetryFast = true; });
+    let first = 0;
+    await c.route(/\/r2\/video\/.*partNumber=/, (r) => (/partNumber=1&/.test(r.request().url()) && first++ < 2 ? r.abort("failed") : r.continue()));
+    await login(p);
+    await p.setInputFiles("#videoInput", VIDEO);
+    await p.waitForSelector(".modal:has-text('上傳完成'), .upload.is-fail", { timeout: 60000 });
+    check("一開始閃斷：自動重試後傳完", (await p.locator(".upload.is-fail").count()) === 0 && first === 3, `第 1 段試了 ${first} 次`);
+    await c.close();
+  }
+
+  // 2. 第一段就完全送不出去（重試也不行）→ 提示 CORS（不是「傳到一半斷線」）
+  {
+    const [c, p] = await ctx();
+    await c.addInitScript(() => { window.__cccRetryFast = true; });
     await c.route(/\/r2\/video\/.*partNumber=/, (r) => r.abort("failed"));
     await login(p);
     await p.setInputFiles("#videoInput", VIDEO);

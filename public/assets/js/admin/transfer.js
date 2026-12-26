@@ -138,6 +138,7 @@ export function putFile(url, file, contentType, ui) {
 const PART_MIN = 64 * 1024 * 1024;
 const PARALLEL = 3;
 const RETRY_WAIT = [2, 5, 10, 20, 30]; // 每一段最多重試 5 次（秒）
+const FIRST_TRIES = 3; // 第一段完全送不出去時，最多試幾次才判定是 CORS
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // 斷線時等網路回來再重試（最多等 2 分鐘）
 async function waitOnline() {
@@ -202,8 +203,8 @@ export async function sendFile(file, { kind, contentType, filename = file.name, 
         if (e.aborted || cancelled) throw Object.assign(new Error("已取消"), { aborted: true });
         done[n] = 0;
         report();
-        // 一開始就一個位元組都送不出去：多半是 CORS 沒設好，重試也沒用
-        if (e.network && !anySent && n === 1 && attempt === 0 && navigator.onLine !== false) throw new Error(NO_CONN);
+        // 一開始就一個位元組都送不出去：先重試 2 次（常常只是剛好閃斷），還是不行才說是 CORS 沒設好
+        if (e.network && !anySent && n === 1 && attempt >= FIRST_TRIES - 1 && navigator.onLine !== false) throw new Error(NO_CONN);
         // 網址過期（403）就重新簽一次；其他 4xx 不重試
         if (e.status === 403) delete urls[n];
         else if (e.status && e.status < 500) throw e;
