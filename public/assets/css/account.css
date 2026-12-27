@@ -154,3 +154,24 @@
 .unit-cells li span { font-size: 11px; color: var(--ink-3); }
 .unit-cells li.on { border-color: var(--amber); background: var(--amber-soft, rgba(205, 164, 94, .12)); }
 .unit-cells li.on b { color: var(--amber); }
+
+/* v1.43.4 我的交易量（登入門檻）：右欄最上面，大數字＋進度條＋狀態提醒 */
+.gate-title { display: flex; align-items: center; gap: 10px; }
+.gate-ico { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); color: var(--amber); }
+.gate-ico svg { width: 18px; height: 18px; }
+.gate-big { display: flex; align-items: baseline; gap: 6px; padding: 4px 18px 0; }
+.gate-big b { font-size: 30px; font-weight: 700; color: var(--ink); letter-spacing: .01em; }
+.gate-big span { font-size: 14px; color: var(--ink-3); }
+.gate-big.ok b { color: var(--down); }
+.gate-track { margin: 10px 18px 0; }
+.gate-track.ok i { background: var(--down); }
+.gate-msg { display: grid; grid-template-columns: 20px 1fr; gap: 10px; margin: 14px 18px 0; padding: 12px 14px; border-radius: 10px; font-size: 13.5px; line-height: 1.65; }
+.gate-msg > span:first-child svg { width: 18px; height: 18px; margin-top: 2px; }
+.gate-msg b { display: block; font-size: 14px; color: var(--ink); }
+.gate-msg span span { color: var(--ink-2); }
+.gate-msg.warn { background: rgba(226, 92, 78, .08); border: 1px solid rgba(226, 92, 78, .45); }
+.gate-msg.warn > span:first-child { color: #E25C4E; }
+.gate-msg.lock { background: rgba(226, 92, 78, .14); border: 1px solid rgba(226, 92, 78, .6); }
+.gate-msg.lock > span:first-child { color: #E25C4E; }
+.gate-msg.ok { background: rgba(107, 181, 146, .08); border: 1px solid rgba(107, 181, 146, .4); }
+.gate-msg.ok > span:first-child { color: var(--down); }
