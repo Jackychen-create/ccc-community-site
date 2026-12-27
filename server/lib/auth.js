@@ -79,6 +79,13 @@ export async function requireMember(req, res, { minTier = SITE_TIER } = {}) {
   return { user, isAdmin: false, member, tier };
 }
 
+// 不擋人，只問「這個請求是不是管理員」（公開 API 用：管理員多看到預覽）
+export async function isAdminRequest(req) {
+  const user = await getUser(req);
+  if (!user || !adminEligible(user) || (await memberRow(user.id))) return false;
+  return (await adminRole(user.email)) !== "removed";
+}
+
 export async function requireAdmin(req, res) {
   const user = await getUser(req);
   if (!user) {

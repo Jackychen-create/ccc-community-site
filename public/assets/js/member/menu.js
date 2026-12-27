@@ -27,7 +27,7 @@ export function renderMenu() {
     el("div", { class: "who" }, el("div", { text: "登入身分" }), el("div", { style: { color: "var(--ink)" }, text: me?.email || "" })),
     me?.isAdmin ? el("a", { href: "/admin", role: "menuitem" }, icon("settings"), "後台管理") : null,
     me?.volume?.paid && !me.isAdmin ? el("a", { href: "#/plans", role: "menuitem", onclick: () => toggleMenu(false) }, icon("ticket"), "我的方案", el("span", { class: "menu-state" + (me.volume.paid.sub ? " on" : ""), text: me.volume.paid.sub ? "月費會員" : "還沒訂閱" })) : null,
-    el("a", { href: "#/course", role: "menuitem", onclick: () => toggleMenu(false) }, icon("book"), "交易分享"),
+    el("a", { href: "#/course", role: "menuitem", onclick: () => toggleMenu(false) }, icon("book"), state.wall?.items?.length ? "課程" : "交易分享"),
     el("a", { href: "#/notes", role: "menuitem", onclick: () => toggleMenu(false) }, icon("note"), "我的筆記"),
     el("a", { href: "#/feedback", role: "menuitem", onclick: () => toggleMenu(false) }, icon("chat"), "我的提問", me?.feedbackUnread ? el("span", { class: "menu-dot", "aria-label": "有新回覆" }) : null),
     me && me.notify !== null && !me.isAdmin

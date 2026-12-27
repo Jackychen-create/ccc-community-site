@@ -34,6 +34,12 @@
 /watch.html
   Cache-Control: no-cache
 
+/courses
+  Cache-Control: no-cache
+
+/courses.html
+  Cache-Control: no-cache
+
 /changelog.json
   Cache-Control: no-store
 

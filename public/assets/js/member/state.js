@@ -7,6 +7,7 @@ export const state = {
   me: null, // /api/me 的結果
   videos: [], // 直播紀錄列表
   loadedList: false,
+  wall: null, // /api/courses 的結果（課程牆）
   course: null, // /api/course 的結果
   current: null, // 正在看的影片
   ticked: false, // 新上架那一列只在第一次顯示時跳一下

@@ -29,7 +29,7 @@ export function handleErr(e, fallback) {
 }
 
 // ── 分頁 ──
-const PAGES = ["listView", "watchView", "notesView", "courseView", "feedbackView"];
+const PAGES = ["listView", "watchView", "notesView", "courseView", "wallView", "feedbackView"];
 const leaveHooks = [];
 // 離開目前分頁前要做的事（例如播放頁存進度、停止播放）
 export function onLeavePage(fn) {

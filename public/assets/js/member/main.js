@@ -2,7 +2,8 @@
 //
 //   #/            直播紀錄列表   list.js
 //   #/v/:id?t=秒  播放頁         watch.js（章節 chapters.js、筆記 notes.js）
-//   #/course      系統分享       course.js
+//   #/course      課程牆         course.js（沒開放時是交易分享清單）
+//   #/course/share 交易分享清單  course.js
 //   #/notes       我的筆記       notes.js
 //   #/feedback    我的提問       feedback.js
 //   #/plans       我的方案       plans.js（付費制的研究員：月費、系統分享單集）
@@ -20,7 +21,7 @@ import { renderLivePanel } from "./live.js";
 import { openList } from "./list.js";
 import { locked, openLocked } from "./locked.js";
 import { openWatch } from "./watch.js";
-import { openCourse } from "./course.js";
+import { openCourse, openShare, loadWall, wallOn } from "./course.js";
 import { openNotes } from "./notes.js";
 import { openFeedback } from "./feedback.js";
 import { finishLink, finishOAuth, openDiscordLink } from "./discord-link.js";
@@ -62,6 +63,7 @@ function route() {
     }
     if (m) return openWatch(Number(m[1]), { t: m[2] !== undefined ? Number(m[2]) : null });
     if (location.hash === "#/course") return openCourse();
+    if (location.hash === "#/course/share") return openShare();
     if (location.hash === "#/notes") return openNotes();
     if (location.hash === "#/feedback") return openFeedback();
     return state.me.volume.paid.sub ? openList() : openPlans();
@@ -70,7 +72,8 @@ function route() {
   if (locked()) {
     const t1 = (state.me.tier ?? 0) >= 1;
     if (t1 && m) return openWatch(Number(m[1]), { t: m[2] !== undefined ? Number(m[2]) : null });
-    if (t1 && location.hash === "#/course") return openCourse();
+    if (location.hash === "#/course" && (t1 || wallOn())) return openCourse(); // 課程牆誰都能看，被鎖的研究員也能買
+    if (t1 && location.hash === "#/course/share") return openShare();
     if (t1 && location.hash === "#/notes") return openNotes();
     if (location.hash === "#/feedback") return openFeedback();
     return openLocked();
@@ -78,6 +81,7 @@ function route() {
   if (m) openWatch(Number(m[1]), { t: m[2] !== undefined ? Number(m[2]) : null });
   else if (location.hash === "#/notes") openNotes();
   else if (location.hash === "#/course") openCourse();
+  else if (location.hash === "#/course/share") openShare();
   else if (location.hash === "#/feedback") openFeedback();
   else openList();
 }
@@ -94,6 +98,7 @@ async function refreshMe() {
 
 let routerOn = false;
 async function enterApp() {
+  const wall = loadWall(); // 課程牆有沒有開放，跟自己的資料一起抓
   try {
     state.me = await api("/api/me");
   } catch (e) {
@@ -121,6 +126,8 @@ async function enterApp() {
   store.set("seenVersion", "1");
   if (firstVisit && !me.isAdmin && !store.get("tutorialOffered", false)) offerTutorial();
   promptUidIfMissing();
+  await wall;
+  renderMenu();
   celebrateMilestone();
   syncThemeFromAccount();
   loadBadges();

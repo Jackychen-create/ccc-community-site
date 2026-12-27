@@ -7,6 +7,7 @@ import crypto from "node:crypto";
 // 規則跟正式網站讀同一份
 import { canUseApi } from "../public/assets/js/shared/roles.js";
 import { BOTS as BOT_LIST, GROUPS as BOT_GROUPS } from "../supabase/functions/bots/registry.js";
+import { DEFAULT_COURSES, cleanCourses } from "../public/assets/js/shared/courses.js";
 import { EXCHANGES, AUTO_EXCHANGES as REAL_AUTO, addDays, periodOf, nextPeriod, prevPeriod, COURSE_HOSTS as CH, courseUnlockDate, courseWeek, cleanExId, exIdOk, exIdError, needsName, cleanAccountName, accountNameOk, ACCOUNT_NAME_ERROR, BADGES, earnedBadges, themeUnlocked, courseTierOk, courseSkipSchedule, tierOf, tierStatus, FIRST_CYCLE_TIER, progressTo, tierName, tierRuleText, gapTo, TIERS, rankOneOnOne, oneOnOneScore, ONE_ON_ONE_HOSTS, ONE_ON_ONE_CAP, fmtAmount, streakOf, bestStreakOf, weekOf, QUESTS, isPaidOn, isLegacyMember, paidStatus, paidPartOpen, addMonths, PAY_ITEMS, VOLUME_TIERS_ON, isGateOn, gateStatus, GATE_USDT } from "../public/assets/js/shared/rules.js";
 
 const PORT = Number(process.env.PORT || 4321);
@@ -248,6 +249,7 @@ function readBody(req) {
     req.on("end", () => r(Buffer.concat(chunks)));
   });
 }
+const mockWall = { value: DEFAULT_COURSES, seen: false };
 function auth(req) {
   const t = (req.headers.authorization || "").replace("Bearer ", "");
   return tokens.get(t) || null;
@@ -442,6 +444,12 @@ const server = http.createServer(async (req, res) => {
     if (p === "/api/discord-oauth") return req.method === "POST" ? send(res, 503, { error: "一鍵連結還沒設定好，請先用 Discord 裡的按鈕連結" }) : send(res, 200, { enabled: false }); // v1.35.0：假伺服器沒有 Discord OAuth
     // 網站活動橫幅（v1.39.0）：測試可以用 ?event=none 關掉
     if (p === "/api/event") return send(res, 200, { event: gwEvent(), live: { id: 12, title: "訂單流3 VWAP", startsAt: new Date(Date.now() + 2 * 86400e3).toISOString(), hosts: ["CCC"], live: false } });
+    // 課程牆（v1.44.0）：預設連管理員都先不給，舊測試照舊看交易分享；測試進後台「課程」之後才打開預覽
+    if (p === "/api/courses") {
+      const boss = auth(req)?.email === ADMIN;
+      if (mockWall.value.on) return send(res, 200, { on: true, preview: false, items: mockWall.value.items });
+      return send(res, 200, boss && mockWall.seen ? { on: false, preview: true, items: mockWall.value.items } : { on: false, preview: false, items: [] });
+    }
     if (p === "/api/public-stats") return send(res, 200, { discord: 1234, lives: 10, liveHours: 12, featured: [{ at: Date.now() - 864e5, text: "等掃完前低才進，停損放在掃蕩低點下面，這筆照規則出場。", votes: 5 }] });
     if (p === "/api/discord-rebrand") return send(res, 200, { version: "yanyan-1", finished: true, rounds: 1, bot: { avatar: true, username: true, nick: true }, webhooks: { total: 2, renamed: 2, gone: 0 }, places: [], errors: [] });
     if (p === "/api/public-market") { // 對外網站行情（假資料）
@@ -972,6 +980,15 @@ const server = http.createServer(async (req, res) => {
       discordPanels++;
       return send(res, 200, { ok: true, messageId: "900000000000000001" });
     }
+    if (p === "/api/admin/courses") {
+      mockWall.seen = true;
+      if (req.method === "PUT") {
+        const { value, error } = cleanCourses(body);
+        if (error) return send(res, 400, { error });
+        mockWall.value = value;
+      }
+      return send(res, 200, mockWall.value);
+    }
     if (p === "/api/admin/membership") { // 會員制度（v1.26.34）：假伺服器只記日期，照舊用三級制度
       if (req.method === "PUT") {
         if (body.unitFrom !== undefined) mockMembership.unitFrom = body.unitFrom || null;
@@ -1128,6 +1145,7 @@ const server = http.createServer(async (req, res) => {
   let file = p === "/" || p === "/lab" || p === "/login" ? "/index.html" : p; // 測試照舊從「/」進研究員專區；/lab、/login 是正式網站的培訓房網址
   if (p === "/admin") file = "/admin.html";
   if (p === "/watch") file = "/watch.html";
+  if (p === "/courses") file = "/courses.html";
   if (p === "/config.js") {
     res.writeHead(200, { "Content-Type": "text/javascript" });
     return res.end(`window.APP_CONFIG = { SUPABASE_URL: "http://localhost:${PORT}/sb", SUPABASE_ANON_KEY: "anon", SITE_NAME: "CCC 交易實驗室", HOSTS: ["CCC", "X", "OC"] };`);

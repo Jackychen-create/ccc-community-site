@@ -1,0 +1,55 @@
+/* 課程牆（v1.44.0）：研究員專區 #/course、公開頁 /courses、後台「課程」 */
+.wall-head { margin-bottom: 20px; }
+.wall-head p { margin-top: 6px; }
+.wall-head p:empty { display: none; }
+.wall { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.wall-card { --tone: #E6DAC4; position: relative; display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); text-decoration: none; }
+.wall-card.tone-basic { --tone: #5FBF97; }
+.wall-card.tone-pro { --tone: #E0AF55; }
+.wall-card.tone-hot { --tone: #E56A5C; }
+a.wall-card { transition: border-color .18s, transform .18s; }
+a.wall-card:hover { border-color: var(--tone); transform: translateY(-2px); }
+
+.wall-cover { position: relative; aspect-ratio: 16 / 9; overflow: hidden; container-type: inline-size; background: radial-gradient(85% 130% at 100% 45%, color-mix(in srgb, var(--tone) 62%, #060606), color-mix(in srgb, var(--tone) 16%, #060606) 62%, #060606); }
+.wall-art { position: absolute; inset: 0; color: color-mix(in srgb, var(--tone) 82%, #fff); }
+.wall-art svg { display: block; width: 100%; height: 100%; }
+.wall-cover::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(6, 6, 6, .94) 18%, rgba(6, 6, 6, .58) 46%, transparent 76%); }
+.wall-words { position: absolute; z-index: 1; left: 6cqw; right: 6cqw; top: 7cqw; color: #F6F3EC; }
+.wall-big { font-family: var(--f); font-weight: 700; font-size: min(17cqw, calc(84cqw / var(--n))); line-height: 1.12; letter-spacing: -.02em; white-space: nowrap; }
+.wall-small { margin-top: 1.4cqw; font-size: max(13px, 5cqw); font-weight: 700; line-height: 1.3; color: var(--tone); white-space: nowrap; }
+
+/* 鎖住的：整張壓暗一點，鎖頭和價格放下面，不蓋住大字 */
+.is-buy .wall-art, .is-soon .wall-art { opacity: .62; }
+.is-buy .wall-words, .is-soon .wall-words { opacity: .8; }
+.wall-lock { position: absolute; z-index: 2; inset: auto 0 0; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 10cqw 5cqw 4.5cqw; background: linear-gradient(transparent, rgba(0, 0, 0, .86) 62%); color: #fff; }
+.wall-lock > span:first-child { display: flex; }
+.wall-lock svg { width: 24px; height: 24px; }
+.wall-lock b { font-size: 19px; font-weight: 700; line-height: 1.3; }
+.wall-soon { padding: 1px 9px; border: 1px solid rgba(255, 255, 255, .4); border-radius: 999px; font-size: 12.5px; }
+a.is-buy:hover .wall-lock b { text-decoration: underline; text-decoration-color: var(--tone); text-underline-offset: .25em; }
+
+.wall-body { display: flex; flex: 1; flex-direction: column; gap: 8px; padding: 18px 18px 20px; }
+.wall-body h2 { font-size: 18px; }
+.wall-body p { color: var(--ink-2); font-size: 14.5px; line-height: 1.65; }
+.wall-bar { position: relative; height: 22px; margin-top: auto; overflow: hidden; border-radius: 999px; background: var(--surface-2); }
+.wall-bar i { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: color-mix(in srgb, var(--down) 70%, #000); }
+.wall-bar span { position: relative; display: block; padding-left: 12px; font-size: 13px; font-weight: 600; line-height: 22px; }
+.wall-sample { align-self: flex-start; margin-top: auto; padding: 2px 10px; border: 1px dashed var(--line-strong); border-radius: 999px; color: var(--ink-3); font-size: 12.5px; }
+.wall-page { max-width: 1240px; margin: 0 auto; padding: 32px 24px 56px; }
+.wall-empty { padding: 72px 20px; text-align: center; }
+.wall-empty p { margin: 8px 0 20px; color: var(--ink-2); }
+
+@media (max-width: 1000px) { .wall { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 620px) { .wall { grid-template-columns: minmax(0, 1fr); gap: 16px; } .wall-page { padding: 22px 16px 40px; } }
+@media (prefers-reduced-motion: reduce) { a.wall-card { transition: none; } a.wall-card:hover { transform: none; } }
+
+/* 後台 */
+.cw-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 18px; padding: 16px 18px; }
+.cw-top .small { max-width: 62ch; }
+.cw-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.cw-cell { display: flex; flex-direction: column; min-width: 0; }
+.cw-cell .wall-card { flex: 1; }
+.cw-tools { display: flex; gap: 6px; padding-top: 8px; }
+.cw-tools .grow { flex: 1; }
+.cw-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 520px) { .cw-two { grid-template-columns: 1fr; gap: 0; } }
