@@ -45,39 +45,23 @@ function gateBanner(box, v) {
 
 // 右欄最上面：登入門檻（v1.43.0；v1.43.4 移到右欄最上面、加圖示，講清楚沒達到會被移出）——這一輪的交易量、還差多少、交易所 UID
 function gatePanel(v) {
+  // v1.43.6：簡化成大數字＋進度條＋一句話（不放警示圖示、不放各交易所明細和長說明）
   const g = v.gate;
   const gap = gateGap(v.amounts || {}, g.usdt);
   const best = Math.max(0, ...v.exchanges.filter((ex) => !isLots(ex)).map((ex) => Number(v.amounts?.[ex] || 0)));
   const goal = fmtAmount("", g.usdt);
-  // 狀態：已達標／還沒達標（會被移出）／已經被移出
-  const warn = g.reached
-    ? el("div", { class: "gate-msg ok" }, el("span", { html: icons.check }),
-        el("span", null, el("b", { text: "這一輪已達標" }), el("span", { text: `研究員網站可以用到 ${md(v.nextEnd)}。` })))
-    : g.open
-    ? el("div", { class: "gate-msg warn" }, el("span", { html: icons.alert }),
-        el("span", null, el("b", { text: `${md(v.periodEnd)} 前還差 ${fmtAmount("", gap)} USDT` }),
-          el("span", { text: `沒達到 ${goal} USDT，${md(addDays(v.tierUntil || v.periodEnd, 1))} 起會被移出研究員網站，直播紀錄、交易分享都看不到。達到就自動恢復。` })))
-    : el("div", { class: "gate-msg lock" }, el("span", { html: icons.lock }),
-        el("span", null, el("b", { text: "已被移出研究員網站" }), el("span", { text: `這一輪還差 ${fmtAmount("", gap)} USDT，達到 ${goal} USDT 就自動恢復。` })));
+  const line = g.reached ? { cls: "ok", text: `已達標，可以用到 ${md(v.nextEnd)}` }
+    : g.open ? { cls: "warn", text: `還差 ${fmtAmount("", gap)}，${md(addDays(v.tierUntil || v.periodEnd, 1))} 起會被移出` }
+    : { cls: "warn", text: `已被移出，還差 ${fmtAmount("", gap)} 就恢復` };
+  const links = (state.me?.links || []).filter((l) => l.enabled);
+  const noUid = links.length && !links.some((l) => l.uid);
   return [
-    el("div", { class: "panel-head", style: { padding: "14px 18px" } },
-      el("div", { class: "gate-title" }, el("span", { class: "gate-ico", html: icons.coins }),
-        el("div", null, el("h2", { text: "我的交易量" }), el("div", { class: "small muted num vol-range", text: `這一輪 ${md(v.periodStart)}～${md(v.periodEnd)}` }))),
-      el("span", { class: "pill" + (g.open ? " good" : "") }, el("span", { class: "dot" }), g.open ? "可以使用" : "已鎖起來")),
-    el("div", { class: "gate-big" + (g.reached ? " ok" : "") },
-      el("b", { class: "num", text: fmtAmount("", best) }), el("span", { class: "num", text: `／ ${goal} USDT` })),
-    el("div", { class: "track gate-track" + (g.reached ? " ok" : "") }, el("i", { style: { width: Math.min(100, (best / g.usdt) * 100) + "%" } })),
-    warn,
-    el("div", { class: "vol-rows" },
-      ...v.exchanges.map((ex) => {
-        const n = Number(v.amounts?.[ex] || 0);
-        return el("div", { class: "vol-row" + (n >= g.usdt ? " ok" : "") },
-          el("span", { class: "vol-ex", text: ex }),
-          el("span", { class: "num vol-n", text: `${fmtAmount(ex, n)}／${fmtAmount(ex, g.usdt)}` }),
-          el("span", { class: "track" }, el("i", { style: { width: Math.min(100, (n / g.usdt) * 100) + "%" } })));
-      })),
-    linkRows(),
-    el("p", { class: "small muted vol-note", text: `從加入那天起算，每一輪一個月；這一輪${gateRuleText(g.usdt, v.exchanges)}，下一輪就能繼續用。` + (v.updatedAt ? `上次更新：${fmtRel(v.updatedAt)}。` : "交易量每天自動更新。") + (v.exchanges.includes("Bybit") ? TRADFI_NOTE : "") }),
+    el("div", { class: "gate-s" },
+      el("div", { class: "gate-s-head" }, el("span", { text: "我的交易量" }), el("span", { class: "num", text: `${md(v.periodStart)}～${md(v.periodEnd)}` })),
+      el("div", { class: "gate-big" + (g.reached ? " ok" : "") }, el("b", { class: "num", text: fmtAmount("", best) }), el("span", { class: "num", text: `／ ${goal} USDT` })),
+      el("div", { class: "track gate-track" + (g.reached ? " ok" : "") }, el("i", { style: { width: Math.min(100, (best / g.usdt) * 100) + "%" } })),
+      el("p", { class: "gate-line " + line.cls, text: line.text })),
+    noUid ? linkRows() : null,
   ];
 }
 
@@ -96,8 +80,7 @@ function adminGatePreview(v) {
   };
   pv.gate.reached = pv.exchanges.some((ex) => !isLots(ex) && Number(pv.amounts[ex] || 0) >= pv.gate.usdt);
   const parts = gatePanel(pv);
-  parts.splice(1, 0, el("p", { class: "gate-admin" }, el("span", { html: icons.shield }),
-    el("span", { text: `管理員預覽：研究員看到的就是這一塊。你是管理員，不受交易量門檻限制，沒達標也不會被移出。${sample ? "下面是範例數字。" : ""}` })));
+  parts[0].prepend(el("p", { class: "gate-admin", text: `管理員預覽${sample ? "（範例數字）" : ""}，你不受限制` }));
   return parts.filter(Boolean);
 }
 
