@@ -10,7 +10,8 @@
     "dev": "npx wrangler pages dev public --port 8788",
     "test": "bash tests/run.sh",
     "check": "eslint . && node scripts/check-release.mjs && node scripts/intro-fonts.mjs --check",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "postinstall": "node scripts/stamp-assets.mjs"
   },
   "devDependencies": {
     "eslint": "^9.39.5",
