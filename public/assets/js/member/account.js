@@ -81,12 +81,34 @@ function gatePanel(v) {
   ];
 }
 
+// 管理員看的「我的交易量」：有自己的交易量就用自己的；沒有就用範例數字，讓管理員看得到研究員那邊長怎樣
+function adminGatePreview(v) {
+  const today = twToday();
+  const start = v?.periodStart || today.slice(0, 8) + "01";
+  const end = v?.periodEnd || addDays(start, 30);
+  const sample = !v?.amounts;
+  const pv = {
+    ...(v || {}),
+    periodStart: start, periodEnd: end, nextEnd: v?.nextEnd || addDays(end, 30), tierUntil: end,
+    exchanges: v?.exchanges?.length ? v.exchanges : ["OKX", "Bybit", "BingX"],
+    amounts: v?.amounts || { OKX: 0, Bybit: 3200, BingX: 0 },
+    gate: { usdt: v?.gate?.usdt || 10000, from: v?.gate?.from || null, open: true, reached: false },
+  };
+  pv.gate.reached = pv.exchanges.some((ex) => !isLots(ex) && Number(pv.amounts[ex] || 0) >= pv.gate.usdt);
+  const parts = gatePanel(pv);
+  parts.splice(1, 0, el("p", { class: "gate-admin" }, el("span", { html: icons.shield }),
+    el("span", { text: `管理員預覽：研究員看到的就是這一塊。你是管理員，不受交易量門檻限制，沒達標也不會被移出。${sample ? "下面是範例數字。" : ""}` })));
+  return parts.filter(Boolean);
+}
+
 // 右欄：我的等級＋這一輪的交易量（每人從加入那天起算，一輪一個月；OKX、Bybit、BingX 綁定 UID 後每天自動更新）
 export function renderVolPanel() {
   const box = $("#volPanel");
   const v = state.me?.volume;
+  // v1.43.5 管理員：也顯示「我的交易量」，標成預覽（管理員不受門檻限制，不會被移出）
+  if (state.me?.isAdmin) { box.hidden = false; return box.replaceChildren(...adminGatePreview(v)); }
   if (!v) return (box.hidden = true);
-  if (v.gate && !state.me.free) { box.hidden = false; return box.replaceChildren(...gatePanel(v)); } // v1.43.0：登入門檻
+  if (v.gate && !state.me.free) { box.hidden = false; return box.replaceChildren(...gatePanel(v).filter(Boolean)); } // v1.43.0：登入門檻
   if (!VOLUME_TIERS_ON && !v.paid) return (box.hidden = true); // v1.37.0：沒有等級、交易量，右欄不放「我的等級」
   box.hidden = false;
   // 贈送名額：一直是第二級；交易所 UID 想填再填
