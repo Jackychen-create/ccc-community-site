@@ -39,7 +39,7 @@ function setNotice(node) {
 // 「← 直播紀錄」或「← 交易分享」
 function setWatchBack(isCourse) {
   const a = $("#watchBack");
-  a.href = isCourse ? "#/course" : "#/";
+  a.href = isCourse ? "#/course/share" : "#/";
   a.lastChild.textContent = isCourse ? "交易分享" : "直播紀錄";
 }
 

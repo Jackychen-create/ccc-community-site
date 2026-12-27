@@ -3,7 +3,8 @@
 import { $, el, api, icons, fmtDur } from "../core/index.js";
 import { state, SITE } from "./state.js";
 import { showPage } from "./views.js";
-import { md } from "./format.js";
+import { md, isWatched } from "./format.js";
+import { renderWall } from "../shared/wall.js";
 import { statusOf, coverThumb, emptyBox, skelRow } from "./widgets.js";
 
 export async function loadCourse() {
@@ -29,21 +30,50 @@ function renderCoursePanel() {
       el("h2", { text: "交易分享" }),
       el("span", { class: "small muted num", text: `${items.length} 部` })),
     el("div", { class: "course-mini" },
-      el("a", { class: "course-latest", href: latest.locked ? "#/course" : `#/v/${latest.id}` },
+      el("a", { class: "course-latest", href: latest.locked ? "#/course/share" : `#/v/${latest.id}` },
         el("span", { class: "grow" },
           el("div", { class: "small muted", text: `最新・${md(latest.published_at)}` }),
           el("div", { class: "vtitle", text: latest.title })),
         latest.locked ? null : el("span", { class: "dl", html: icons.play })),
-      el("a", { class: "btn block", href: "#/course" }, "看全部交易分享"))
+      el("a", { class: "btn block", href: "#/course/share" }, "看全部交易分享"))
   );
 }
 
+// #/course：課程牆有開放（或管理員預覽）就是課程牆，不然照舊是交易分享清單
 export async function openCourse() {
+  if (!state.wall) await loadWall();
+  if (!wallOn()) return openShare();
+  showPage("wallView", { nav: "course", title: `課程｜${SITE}` });
+  $("#wallSub").textContent = state.wall.preview ? "還沒對外開放，現在只有管理員看得到。" : "";
+  const paint = () => renderWall($("#wallBox"), state.wall, { share: "#/course/share", progress: sharePct() });
+  paint();
+  await loadCourse();
+  paint();
+}
+export const wallOn = () => !!state.wall?.items?.length;
+export async function loadWall() {
+  try {
+    state.wall = await api("/api/courses");
+  } catch {
+    state.wall = { on: false, items: [] }; // 讀不到就照舊顯示交易分享
+  }
+  $("#navCourse").textContent = wallOn() ? "課程" : "交易分享";
+  $("#courseBack").href = wallOn() ? "#/course" : "#/";
+  $("#courseBack").lastElementChild.textContent = wallOn() ? "課程" : "直播紀錄";
+  return state.wall;
+}
+// 交易分享看完幾成（卡片下面那條）
+function sharePct() {
+  const items = state.course?.items || [];
+  return items.length ? Math.round((items.filter(isWatched).length / items.length) * 100) : 0;
+}
+
+export async function openShare() {
   showPage("courseView", { nav: "course", title: `交易分享｜${SITE}` });
   if (state.course?.items) renderCourse();
   else $("#courseList").replaceChildren(skelRow());
   await loadCourse();
-  if (!state.course) $("#courseList").replaceChildren(emptyBox("讀不到交易分享", "請稍後再試。", openCourse));
+  if (!state.course) $("#courseList").replaceChildren(emptyBox("讀不到交易分享", "請稍後再試。", openShare));
 }
 
 function renderCourse() {
