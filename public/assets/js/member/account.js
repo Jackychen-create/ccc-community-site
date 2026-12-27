@@ -43,20 +43,31 @@ function gateBanner(box, v) {
     el("span", { class: "muted", text: `這一輪（${md(v.periodEnd)} 前）還差 ${fmtAmount("", gateGap(v.amounts || {}, g.usdt))} USDT，達到就能用到 ${md(v.nextEnd)}。` }));
 }
 
-// 右欄：登入門檻（v1.43.0）——這一輪的交易量、還差多少、交易所 UID
+// 右欄最上面：登入門檻（v1.43.0；v1.43.4 移到右欄最上面、加圖示，講清楚沒達到會被移出）——這一輪的交易量、還差多少、交易所 UID
 function gatePanel(v) {
   const g = v.gate;
   const gap = gateGap(v.amounts || {}, g.usdt);
-  const status = g.reached
-    ? `這一輪已經達到，網站可以用到 ${md(v.nextEnd)}。`
+  const best = Math.max(0, ...v.exchanges.filter((ex) => !isLots(ex)).map((ex) => Number(v.amounts?.[ex] || 0)));
+  const goal = fmtAmount("", g.usdt);
+  // 狀態：已達標／還沒達標（會被移出）／已經被移出
+  const warn = g.reached
+    ? el("div", { class: "gate-msg ok" }, el("span", { html: icons.check }),
+        el("span", null, el("b", { text: "這一輪已達標" }), el("span", { text: `研究員網站可以用到 ${md(v.nextEnd)}。` })))
     : g.open
-    ? `這一輪還差 ${fmtAmount("", gap)} USDT（${md(v.periodEnd)} 前），達到就能用到 ${md(v.nextEnd)}。` + (v.tierUntil ? `沒達到的話，${md(addDays(v.tierUntil, 1))} 起網站會鎖起來。` : "")
-    : `這一輪還差 ${fmtAmount("", gap)} USDT，達到就會自動打開。`;
+    ? el("div", { class: "gate-msg warn" }, el("span", { html: icons.alert }),
+        el("span", null, el("b", { text: `${md(v.periodEnd)} 前還差 ${fmtAmount("", gap)} USDT` }),
+          el("span", { text: `沒達到 ${goal} USDT，${md(addDays(v.tierUntil || v.periodEnd, 1))} 起會被移出研究員網站，直播紀錄、交易分享都看不到。達到就自動恢復。` })))
+    : el("div", { class: "gate-msg lock" }, el("span", { html: icons.lock }),
+        el("span", null, el("b", { text: "已被移出研究員網站" }), el("span", { text: `這一輪還差 ${fmtAmount("", gap)} USDT，達到 ${goal} USDT 就自動恢復。` })));
   return [
     el("div", { class: "panel-head", style: { padding: "14px 18px" } },
-      el("div", null, el("h2", { text: "我的資格" }), el("div", { class: "small muted num vol-range", text: `這一輪 ${md(v.periodStart)}～${md(v.periodEnd)}` })),
+      el("div", { class: "gate-title" }, el("span", { class: "gate-ico", html: icons.coins }),
+        el("div", null, el("h2", { text: "我的交易量" }), el("div", { class: "small muted num vol-range", text: `這一輪 ${md(v.periodStart)}～${md(v.periodEnd)}` }))),
       el("span", { class: "pill" + (g.open ? " good" : "") }, el("span", { class: "dot" }), g.open ? "可以使用" : "已鎖起來")),
-    el("p", { class: "small tier-status", text: status }),
+    el("div", { class: "gate-big" + (g.reached ? " ok" : "") },
+      el("b", { class: "num", text: fmtAmount("", best) }), el("span", { class: "num", text: `／ ${goal} USDT` })),
+    el("div", { class: "track gate-track" + (g.reached ? " ok" : "") }, el("i", { style: { width: Math.min(100, (best / g.usdt) * 100) + "%" } })),
+    warn,
     el("div", { class: "vol-rows" },
       ...v.exchanges.map((ex) => {
         const n = Number(v.amounts?.[ex] || 0);
