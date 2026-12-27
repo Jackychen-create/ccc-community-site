@@ -185,6 +185,6 @@
 .gate-s .gate-big { padding: 10px 0 0; }
 .gate-s .gate-track { margin: 10px 0 0; }
 .gate-line { margin: 10px 0 0; font-size: 13.5px; }
-.gate-line.warn { color: #E25C4E; }
+.gate-line.warn { color: var(--ink); }
 .gate-line.ok { color: var(--down); }
 .gate-s .gate-admin { display: block; margin: 0 0 10px; padding: 0; border: 0; font-size: 12px; color: var(--ink-3); }
