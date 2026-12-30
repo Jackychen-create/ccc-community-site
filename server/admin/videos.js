@@ -26,7 +26,8 @@ export default route({
     const COLS = "id, title, description, published_at, is_published, is_public, duration_sec, size_bytes, thumb_key, hosts, chapters, notified_at, course_host, course_part, created_at, attachments(id, title, size_bytes, created_at)";
     const list = (cols) => supabaseAdmin.from("videos").select(cols).order("published_at", { ascending: false }).order("id", { ascending: false });
     // v1.37.0 交易分享（trade_share）：schema 還沒套用的話退回原本的欄位
-    let { data, error } = await list(`${COLS}, trade_share`);
+    let { data, error } = await list(`${COLS}, trade_share, live_system`); // v1.44.0 直播紀錄（交易系統）
+    if (error) ({ data, error } = await list(`${COLS}, trade_share`));
     if (error) ({ data, error } = await list(COLS));
     if (error) throw error;
 
@@ -96,6 +97,8 @@ export default route({
     if (b.is_public !== undefined) patch.is_public = b.is_public === true;
     // 交易分享（v1.37.0）：放在研究員的「交易分享」頁
     if (b.trade_share !== undefined) patch.trade_share = b.trade_share === true;
+    // 直播紀錄（交易系統）（v1.44.0）
+    if (b.live_system !== undefined) patch.live_system = b.live_system === true;
     // 系統分享：course_host + course_part（1–6）一起給；都給 null 就變回直播紀錄
     if (b.course_host !== undefined || b.course_part !== undefined) {
       if (b.course_host === null || b.course_host === "") {
@@ -128,6 +131,12 @@ export default route({
       // schema 還沒套用 v1.37.0（沒有 trade_share 欄位）：要標成交易分享就請管理員先套用；不是的話拿掉這個欄位照存
       if (patch.trade_share) return res.status(400).json({ error: "資料庫還沒加「交易分享」欄位（supabase/schema.sql 最後的 v1.37.0），請先套用" });
       delete patch.trade_share;
+      ({ data, error } = await update());
+    }
+    if (error && patch.live_system !== undefined && /live_system/.test(error.message || "")) {
+      // schema 還沒套用 v1.44.0（沒有 live_system 欄位）：要標成直播紀錄（交易系統）就請管理員先套用；不是的話拿掉照存
+      if (patch.live_system) return res.status(400).json({ error: "資料庫還沒加「直播紀錄（交易系統）」欄位（supabase/schema.sql 最後的 v1.44.0），請先套用" });
+      delete patch.live_system;
       ({ data, error } = await update());
     }
     if (error?.code === "23505") return res.status(409).json({ error: `${patch.course_host} 第 ${patch.course_part} 份已經有影片了，請先把那支改掉或刪除` });

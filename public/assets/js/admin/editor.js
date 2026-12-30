@@ -1,7 +1,7 @@
 // 編輯影片：標題、類型（直播紀錄／交易分享／公開影片；舊的系統分享收起來了）、日期、主講、封面、簡介、章節、發布、教材、寄信通知
 import * as A from "../core/index.js";
 const { el, api, icon } = A;
-import { COURSE_HOSTS, COURSE_PARTS, courseWeek } from "../shared/rules.js";
+import { COURSE_HOSTS, COURSE_PARTS, courseWeek, SECTION_LOCKS, SECTION_NAMES } from "../shared/rules.js";
 import { state } from "./state.js";
 import { fail } from "./common.js";
 import { renderVideos, deleteVideo } from "./videos.js";
@@ -36,9 +36,10 @@ export function openEditor(id, { justUploaded = false } = {}) {
 
   // 類型：直播紀錄／系統分享（CCC、X 各 6 份，研究員加入後每週解鎖一份）／公開影片（不用登入，例如培訓計畫介紹）
   // v1.37.0：系統分享改成交易分享（加入就能看、沒有排程）。舊的系統分享影片才會出現「系統分享（已收起來）」，可以改成別的類型
-  let kind = v.is_public ? "public" : v.course_host ? "course" : v.trade_share ? "share" : "live";
-  const kindList = [["live", "直播紀錄"], ["share", "交易分享"], ["public", "公開影片（不用登入）"]];
-  if (v.course_host) kindList.splice(2, 0, ["course", "系統分享（已收起來）"]);
+  // v1.44.0：三個欄位 直播紀錄（非交易系統）／直播紀錄（交易系統）／交易系統分享
+  let kind = v.is_public ? "public" : v.course_host ? "course" : v.trade_share ? "share" : v.live_system ? "system" : "live";
+  const kindList = [["live", SECTION_NAMES.live], ["system", SECTION_NAMES.liveSystem], ["share", SECTION_NAMES.tradeShare], ["public", "公開影片（不用登入）"]];
+  if (v.course_host) kindList.splice(3, 0, ["course", "系統分享（已收起來）"]);
   const kindBtns = kindList.map(([k, label]) => {
     const b = el("button", { class: "chip", type: "button", "aria-pressed": String(kind === k), text: label });
     b.addEventListener("click", () => { kind = k; paintKind(); });
@@ -52,7 +53,9 @@ export function openEditor(id, { justUploaded = false } = {}) {
   const courseHint = el("div", { class: "hint" });
   const courseFields = el("div", { class: "field course-fields" },
     el("div", { class: "course-pick" }, cHost, cPart), courseHint);
-  const shareFields = el("div", { class: "field" }, el("div", { class: "hint", text: "放在研究員的「交易分享」頁，加入就能看，沒有解鎖排程。不會出現在直播紀錄列表。" }));
+  const lockNote = (on) => (on ? "這個欄位目前暫時未公開，研究員看不到；開放後就會出現。" : "");
+  const shareFields = el("div", { class: "field" }, el("div", { class: "hint", text: `放在研究員的「交易系統分享」頁，加入就能看，沒有解鎖排程。不會出現在直播紀錄列表。${lockNote(SECTION_LOCKS.tradeShare)}` }));
+  const systemFields = el("div", { class: "field" }, el("div", { class: "hint", text: `放在研究員的「直播紀錄（交易系統）」頁，不會出現在直播紀錄（非交易系統）列表。${lockNote(SECTION_LOCKS.liveSystem)}` }));
   // 公開影片：分享連結
   const shareUrl = `${location.origin}/watch?v=${v.id}`;
   const publicFields = el("div", { class: "field" },
@@ -67,6 +70,7 @@ export function openEditor(id, { justUploaded = false } = {}) {
     courseFields.hidden = kind !== "course";
     publicFields.hidden = kind !== "public";
     shareFields.hidden = kind !== "share";
+    systemFields.hidden = kind !== "system";
     pubLabel.textContent = kind === "public" ? "發布（拿到連結的人都看得到）" : "發布（研究員看得到）";
     if (hostField) hostField.hidden = kind === "course";
     hlField.hidden = kind !== "live";
@@ -178,6 +182,7 @@ export function openEditor(id, { justUploaded = false } = {}) {
       courseFields,
       publicFields,
       shareFields,
+      systemFields,
       el("label", { class: "field" }, el("span", { class: "label", text: "日期" }), date),
       hostField,
       el("div", { class: "field" },
@@ -222,15 +227,16 @@ export function openEditor(id, { justUploaded = false } = {}) {
       const saved = await api("/api/admin/videos", {
         method: "PATCH",
         body: { id: v.id, title: t, description: desc.value, published_at: date.value || A.today(), is_published: pub.checked, hosts: kind === "course" ? [cHost.value] : pickedHosts(), chapters: parseChapters(chapText.value).chapters,
-          course_host: kind === "course" ? cHost.value : null, course_part: kind === "course" ? Number(cPart.value) : null, is_public: kind === "public", trade_share: kind === "share" },
+          course_host: kind === "course" ? cHost.value : null, course_part: kind === "course" ? Number(cPart.value) : null, is_public: kind === "public", trade_share: kind === "share", live_system: kind === "system" },
       });
       const savedTitle = saved?.title || t;
       const wasPublished = v.is_published;
       Object.assign(v, { title: savedTitle, description: desc.value.trim() || null, published_at: date.value || A.today(), is_published: pub.checked, hosts: kind === "course" ? [cHost.value] : pickedHosts(), chapters: parseChapters(chapText.value).chapters,
-        course_host: kind === "course" ? cHost.value : null, course_part: kind === "course" ? Number(cPart.value) : null, is_public: kind === "public", trade_share: kind === "share" });
+        course_host: kind === "course" ? cHost.value : null, course_part: kind === "course" ? Number(cPart.value) : null, is_public: kind === "public", trade_share: kind === "share", live_system: kind === "system" });
       renderVideos();
       m.close();
       if (kind === "public" && pub.checked) A.toast(`已儲存。分享連結：${shareUrl}`);
+      else if (pub.checked && !wasPublished && ((kind === "share" && SECTION_LOCKS.tradeShare) || (kind === "system" && SECTION_LOCKS.liveSystem))) A.toast("已儲存。這個欄位暫時未公開，研究員還看不到");
       else if (pub.checked && !wasPublished && kind !== "course") {
         // 剛發布：問要不要順便寄信
         const send = await A.confirmDialog({ title: "已發布，研究員現在看得到了", message: "要順便寄信通知研究員有新的一場嗎？（關掉通知的研究員不會收到）", confirmText: "寄信通知" });

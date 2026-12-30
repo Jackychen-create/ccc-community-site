@@ -4,11 +4,14 @@
 // 付費制（後台開了的話）照舊：要月費才能看
 import { supabaseAdmin, requireMember, signGet, route } from "./lib/index.js";
 import { tradeShareVideos } from "./lib/trade-share.js";
+import { SECTION_LOCKS } from "../public/assets/js/shared/rules.js";
 
 export default route({
   async GET(req, res) {
     const ctx = await requireMember(req, res, { minTier: 1 });
     if (!ctx) return;
+    // v1.44.0：交易系統分享暫時未公開（研究員網站上管理員也一樣，管理員到後台看）
+    if (SECTION_LOCKS.tradeShare) return res.status(200).json({ items: [], locked: false, hidden: true });
     const pd = ctx.member ? ctx.tier.paid : null;
     const locked = !!pd && !pd.sub; // 付費制：沒有月費的只給標題
     const videos = await tradeShareVideos();

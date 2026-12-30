@@ -1,6 +1,7 @@
 // GET /api/videos          已發布影片清單＋我的觀看進度
 // GET /api/videos?id=12    單支影片的播放連結、教材下載連結、上次看到哪
-import { tradeShareIds } from "./lib/trade-share.js";
+import { tradeShareIds, liveSystemIds, offListIds } from "./lib/trade-share.js";
+import { SECTION_LOCKS } from "../public/assets/js/shared/rules.js";
 import { supabaseAdmin, requireMember, signGet, toInt, route, todayTW, twDate, courseUnlockDate } from "./lib/index.js";
 import { SITE_TIER, courseTierOk, courseSkipSchedule, tierRuleText, unitPartOpen, UNIT_USDT, fmtAmount, paidPartOpen } from "../public/assets/js/shared/rules.js";
 import { pointTimesOf } from "./lib/search.js";
@@ -44,7 +45,7 @@ async function list(res, user) {
   ]);
   if (error) throw error;
   // v1.37.0：交易分享的影片另外列在 /api/course，不放進直播紀錄
-  const share = await tradeShareIds();
+  const share = await offListIds(); // v1.44.0：直播紀錄（交易系統）也另外列
   if (share.size) videos.splice(0, videos.length, ...videos.filter((v) => !share.has(v.id)));
 
   const prog = new Map((progress || []).map((p) => [p.video_id, p]));
@@ -83,6 +84,13 @@ async function detail(res, ctx, id, tier) {
   // 草稿只有管理員看得到（方便發布前先預覽）
   if (!v || (!v.is_published && !isAdmin)) {
     return res.status(404).json({ error: "找不到這支影片" });
+  }
+  // v1.44.0：交易系統分享、直播紀錄（交易系統）暫時未公開，研究員打不開（管理員可以預覽）
+  if (!isAdmin && (SECTION_LOCKS.tradeShare || SECTION_LOCKS.liveSystem)) {
+    const [ts, ls] = await Promise.all([tradeShareIds(), liveSystemIds()]);
+    if ((SECTION_LOCKS.tradeShare && ts.has(v.id)) || (SECTION_LOCKS.liveSystem && ls.has(v.id))) {
+      return res.status(403).json({ error: "暫時未公開", code: "hidden" });
+    }
   }
   // 等級不夠：直播紀錄要第二級；系統分享第一級只看得到第 1 份
   // 付費制：直播紀錄要月費；系統分享要買那一集（不用等排程）
@@ -146,6 +154,7 @@ async function detail(res, ctx, id, tier) {
     course_host: v.course_host || null,
     course_part: v.course_part || null,
     trade_share: (await tradeShareIds()).has(v.id), // v1.37.0：交易分享（返回連到交易分享頁）
+    live_system: (await liveSystemIds()).has(v.id), // v1.44.0：直播紀錄（交易系統）
     thumb_url: v.thumb_key ? await signGet(v.thumb_key, { expiresIn: 12 * 60 * 60 }) : null,
     url: await signGet(v.r2_key),
     position_sec: p?.position_sec ?? 0,

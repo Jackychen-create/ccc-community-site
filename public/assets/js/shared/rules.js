@@ -362,3 +362,8 @@ export const themeUnlocked = (id, earned = [], isAdmin = false) => {
   const t = themeById(id);
   return !!t && (isAdmin || !t.unlock || !VOLUME_TIERS_ON || earned.includes(t.unlock)); // v1.37.0：解鎖用的徽章收起來了，主題全部開放
 };
+
+// v1.44.0 研究員網站三個欄位：直播紀錄（非交易系統）／直播紀錄（交易系統）／交易系統分享
+// 後兩個先鎖起來：研究員（含管理員在研究員網站）看到「暫時未公開」；改成 false 就開放
+export const SECTION_LOCKS = { liveSystem: true, tradeShare: true };
+export const SECTION_NAMES = { live: "直播紀錄（非交易系統）", liveSystem: "直播紀錄（交易系統）", tradeShare: "交易系統分享" };

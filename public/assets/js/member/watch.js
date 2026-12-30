@@ -40,7 +40,7 @@ function setNotice(node) {
 function setWatchBack(isCourse) {
   const a = $("#watchBack");
   a.href = isCourse ? "#/course" : "#/";
-  a.lastChild.textContent = isCourse ? "交易分享" : "直播紀錄";
+  a.lastChild.textContent = isCourse ? "交易系統分享" : "直播紀錄";
 }
 
 export async function openWatch(id, { t = null } = {}) {
