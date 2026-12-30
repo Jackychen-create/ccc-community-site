@@ -38,7 +38,7 @@
 .course-latest .grow { flex: 1; min-width: 0; }
 .course-latest .vtitle { font-size: 15px; margin-top: 2px; }
 .course-latest .dl { color: var(--amber); }
-@media (max-width: 1180px) { .topbar .ticker { display: none; } .topnav a { padding: 7px 8px; } } /* v1.44.0 三個欄位比較寬 */
+@media (max-width: 1180px) { .topbar .ticker { display: none; } .topnav a { padding: 7px 8px; } } /* v1.43.9 三個欄位比較寬 */
 .topbar .brand { flex-shrink: 0; }
 @media (max-width: 900px) { .topnav { display: none; } }
 @media (max-width: 720px) {

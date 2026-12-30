@@ -49,7 +49,7 @@ export function showPage(id, { nav = null, search = false, title = SITE, scrollT
   if (scrollTop) window.scrollTo(0, 0);
 }
 
-// v1.44.0：三個欄位 list（直播紀錄（非交易系統））、system（直播紀錄（交易系統））、course（交易系統分享）
+// v1.43.9：三個欄位 list（直播紀錄（非交易系統））、system（直播紀錄（交易系統））、course（交易系統分享）
 const NAV_IDS = { list: "#navList", system: "#navSystemLive", course: "#navCourse" };
 export function setNav(which) {
   for (const [k, sel] of Object.entries(NAV_IDS)) {

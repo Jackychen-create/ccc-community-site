@@ -45,7 +45,7 @@ async function list(res, user) {
   ]);
   if (error) throw error;
   // v1.37.0：交易分享的影片另外列在 /api/course，不放進直播紀錄
-  const share = await offListIds(); // v1.44.0：直播紀錄（交易系統）也另外列
+  const share = await offListIds(); // v1.43.9：直播紀錄（交易系統）也另外列
   if (share.size) videos.splice(0, videos.length, ...videos.filter((v) => !share.has(v.id)));
 
   const prog = new Map((progress || []).map((p) => [p.video_id, p]));
@@ -85,7 +85,7 @@ async function detail(res, ctx, id, tier) {
   if (!v || (!v.is_published && !isAdmin)) {
     return res.status(404).json({ error: "找不到這支影片" });
   }
-  // v1.44.0：交易系統分享、直播紀錄（交易系統）暫時未公開，研究員打不開（管理員可以預覽）
+  // v1.43.9：交易系統分享、直播紀錄（交易系統）暫時未公開，研究員打不開（管理員可以預覽）
   if (!isAdmin && (SECTION_LOCKS.tradeShare || SECTION_LOCKS.liveSystem)) {
     const [ts, ls] = await Promise.all([tradeShareIds(), liveSystemIds()]);
     if ((SECTION_LOCKS.tradeShare && ts.has(v.id)) || (SECTION_LOCKS.liveSystem && ls.has(v.id))) {
@@ -154,7 +154,7 @@ async function detail(res, ctx, id, tier) {
     course_host: v.course_host || null,
     course_part: v.course_part || null,
     trade_share: (await tradeShareIds()).has(v.id), // v1.37.0：交易分享（返回連到交易分享頁）
-    live_system: (await liveSystemIds()).has(v.id), // v1.44.0：直播紀錄（交易系統）
+    live_system: (await liveSystemIds()).has(v.id), // v1.43.9：直播紀錄（交易系統）
     thumb_url: v.thumb_key ? await signGet(v.thumb_key, { expiresIn: 12 * 60 * 60 }) : null,
     url: await signGet(v.r2_key),
     position_sec: p?.position_sec ?? 0,

@@ -25,7 +25,7 @@ export async function tradeShareVideos() {
   return data || [];
 }
 
-// v1.44.0 直播紀錄（交易系統）：videos.live_system = true；schema 還沒套用 v1.44.0 時一律當作沒有
+// v1.43.9 直播紀錄（交易系統）：videos.live_system = true；schema 還沒套用 v1.43.9 時一律當作沒有
 export async function liveSystemIds() {
   const { data, error } = await supabaseAdmin.from("videos").select("id").eq("live_system", true);
   if (error) return new Set();

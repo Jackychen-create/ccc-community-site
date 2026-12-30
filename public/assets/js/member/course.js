@@ -1,5 +1,5 @@
-// 交易系統分享（v1.37.0 交易分享，v1.44.0 改名）：右欄小卡、#/course 分頁
-// v1.44.0：直播紀錄（交易系統）#/system-live 也用這一頁；兩個都先鎖起來，顯示「暫時未公開」（rules.js 的 SECTION_LOCKS）
+// 交易系統分享（v1.37.0 交易分享，v1.43.9 改名）：右欄小卡、#/course 分頁
+// v1.43.9：直播紀錄（交易系統）#/system-live 也用這一頁；兩個都先鎖起來，顯示「暫時未公開」（rules.js 的 SECTION_LOCKS）
 // 後台標成「交易分享」的影片，加入就能看，沒有解鎖排程；伺服器在 /api/course 整理好
 import { $, el, api, icons, fmtDur } from "../core/index.js";
 import { state, SITE } from "./state.js";

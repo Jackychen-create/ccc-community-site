@@ -36,7 +36,7 @@ export function openEditor(id, { justUploaded = false } = {}) {
 
   // 類型：直播紀錄／系統分享（CCC、X 各 6 份，研究員加入後每週解鎖一份）／公開影片（不用登入，例如培訓計畫介紹）
   // v1.37.0：系統分享改成交易分享（加入就能看、沒有排程）。舊的系統分享影片才會出現「系統分享（已收起來）」，可以改成別的類型
-  // v1.44.0：三個欄位 直播紀錄（非交易系統）／直播紀錄（交易系統）／交易系統分享
+  // v1.43.9：三個欄位 直播紀錄（非交易系統）／直播紀錄（交易系統）／交易系統分享
   let kind = v.is_public ? "public" : v.course_host ? "course" : v.trade_share ? "share" : v.live_system ? "system" : "live";
   const kindList = [["live", SECTION_NAMES.live], ["system", SECTION_NAMES.liveSystem], ["share", SECTION_NAMES.tradeShare], ["public", "公開影片（不用登入）"]];
   if (v.course_host) kindList.splice(3, 0, ["course", "系統分享（已收起來）"]);

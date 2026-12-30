@@ -10,7 +10,7 @@ export default route({
   async GET(req, res) {
     const ctx = await requireMember(req, res, { minTier: 1 });
     if (!ctx) return;
-    // v1.44.0：交易系統分享暫時未公開（研究員網站上管理員也一樣，管理員到後台看）
+    // v1.43.9：交易系統分享暫時未公開（研究員網站上管理員也一樣，管理員到後台看）
     if (SECTION_LOCKS.tradeShare) return res.status(200).json({ items: [], locked: false, hidden: true });
     const pd = ctx.member ? ctx.tier.paid : null;
     const locked = !!pd && !pd.sub; // 付費制：沒有月費的只給標題

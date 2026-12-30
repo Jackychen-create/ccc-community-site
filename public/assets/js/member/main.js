@@ -3,7 +3,7 @@
 //   #/            直播紀錄列表   list.js
 //   #/v/:id?t=秒  播放頁         watch.js（章節 chapters.js、筆記 notes.js）
 //   #/course      交易系統分享   course.js
-//   #/system-live 直播紀錄（交易系統）course.js（v1.44.0，先鎖起來）
+//   #/system-live 直播紀錄（交易系統）course.js（v1.43.9，先鎖起來）
 //   #/notes       我的筆記       notes.js
 //   #/feedback    我的提問       feedback.js
 //   #/plans       我的方案       plans.js（付費制的研究員：月費、系統分享單集）

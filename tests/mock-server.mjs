@@ -635,7 +635,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === "/api/course") {
       // v1.37.0：交易分享（trade_share 的影片，加入就能看）；付費制沒月費的只給標題
-      if (SECTION_LOCKS.tradeShare) return send(res, 200, { items: [], locked: false, hidden: true }); // v1.44.0 暫時未公開
+      if (SECTION_LOCKS.tradeShare) return send(res, 200, { items: [], locked: false, hidden: true }); // v1.43.9 暫時未公開
       const pd = ts?.paid; const locked = !!pd && !pd.sub;
       const items = videos.filter((x) => x.is_published && x.trade_share).sort((a, b) => String(b.published_at).localeCompare(String(a.published_at))).map((v) => {
         const pr = progress.get(`${u.id}:${v.id}`);
