@@ -46,7 +46,7 @@ const errs = [];
   await p.screenshot({ path: "output/shots/v16-list.png" });
   await p.click("#navCourse"); await p.waitForSelector("#courseView:not([hidden]) .empty-share"); await p.waitForTimeout(300);
   check("頂部導覽標示目前頁", (await p.getAttribute("#navCourse", "aria-current")) === "page");
-  check("交易分享是空的", (await p.textContent("#courseList")).includes("還沒有交易分享"));
+  check("交易系統分享暫時未公開（v1.43.9）", (await p.textContent("#courseList")).includes("暫時未公開"));
   // 直接開沒解鎖的
   await p.goto(BASE + "/#/v/23"); await p.waitForTimeout(1200);
   check("沒解鎖的直接開也看不到", (await p.textContent("#wTitle")).includes("還沒解鎖"), await p.textContent("#wTitle"));
@@ -75,7 +75,7 @@ const errs = [];
   check("後台課程格子", (await p.textContent(".course-grid-card")).includes("已上架 4／12"));
   await p.screenshot({ path: "output/shots/v16-admin-videos.png" });
   await p.click("#videoTableBox tbody tr:has-text('停損設在哪裡') .btn:has-text('編輯')"); await p.waitForTimeout(300);
-  check("直播紀錄沒有「系統分享」可選（收起來了）", (await p.locator(".modal .chip:text-is('系統分享')").count()) === 0 && (await p.locator(".modal .chip:text-is('交易分享')").count()) === 1);
+  check("直播紀錄沒有「系統分享」可選（收起來了）；三個欄位可選（v1.43.9）", (await p.locator(".modal .chip:text-is('系統分享')").count()) === 0 && (await p.locator(".modal .chip:text-is('交易系統分享')").count()) === 1 && (await p.locator(".modal .chip:text-is('直播紀錄（交易系統）')").count()) === 1);
   await p.keyboard.press("Escape"); await p.waitForTimeout(200);
   check("後台沒有舊稱", !(await p.textContent("body")).includes("會員"));
   await p.click("#tutorialLink"); await p.waitForTimeout(300);
@@ -95,8 +95,9 @@ const errs = [];
     await p3.route("**/api/course", (r) => r.abort());
     await login(p3, "amy@example.com"); await p3.waitForSelector(".vrow");
     await p3.evaluate(() => (location.hash = "#/course"));
-    await p3.waitForSelector("#courseList:has-text('讀不到交易分享')", { timeout: 8000 }).catch(() => {});
-    check("交易分享讀不到時顯示「讀不到交易分享」", (await p3.locator("#courseList:has-text('讀不到交易分享')").count()) === 1);
+    // v1.43.9：交易系統分享暫時未公開，不會去讀；讀不到也不會當掉
+    await p3.waitForSelector("#courseList:has-text('暫時未公開')", { timeout: 8000 }).catch(() => {});
+    check("交易系統分享讀不到也不會當掉（暫時未公開）", (await p3.locator("#courseList:has-text('暫時未公開')").count()) === 1);
     await c3.close();
   }
   check("沒有頁面錯誤", !errs.length, errs.join(" | "));

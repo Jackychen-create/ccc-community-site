@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import { setEnv } from "../server/lib/env.js";
 import { macValue, STAGE, handleNotify, sweep, memberPaid } from "../server/lib/pay.js";
+import { SECTION_LOCKS } from "../public/assets/js/shared/rules.js";
 import { todayTW } from "../server/lib/dates.js";
 import { addDays, addMonths, isLegacyMember, paidStatus } from "../public/assets/js/shared/rules.js";
 import payApi from "../server/pay.js";
@@ -154,7 +155,9 @@ await test("新研究員還沒付錢：第一級，直播紀錄擋住，系統�
   assert.equal(v.statusCode, 403); assert.equal(v.body.code, "paid_sub");
   const c = await call(course, { token: "tok-new" });
   assert.equal(c.statusCode, 200);
-  assert.equal(c.body.locked, true, "v1.37.0：交易分享沒月費只給標題"); // 系統分享單集的鎖看下面的 /api/videos
+  // v1.43.9：交易系統分享暫時未公開（SECTION_LOCKS.tradeShare）就回空的；開放後沒月費只給標題
+  if (SECTION_LOCKS.tradeShare) assert.equal(c.body.hidden, true, "v1.43.9：交易系統分享暫時未公開");
+  else assert.equal(c.body.locked, true, "v1.37.0：交易分享沒月費只給標題"); // 系統分享單集的鎖看下面的 /api/videos
   const d = await call(videosApi, { token: "tok-new", query: { id: "2" } });
   assert.equal(d.statusCode, 403); assert.equal(d.body.code, "paid_part");
 });

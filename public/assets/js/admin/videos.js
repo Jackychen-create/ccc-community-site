@@ -39,7 +39,7 @@ export function renderVideos() {
     return el("tr", null,
       el("td", { class: "c-thumb", style: { width: "104px" } }, thumb),
       el("td", null,
-        el("div", { class: "t-title" }, v.course_host ? el("span", { class: "pill brass course-tag", text: `課程 ${v.course_host} ${v.course_part}/6` }) : null, v.is_public ? el("span", { class: "pill good course-tag", text: "公開" }) : null, v.title),
+        el("div", { class: "t-title" }, v.course_host ? el("span", { class: "pill brass course-tag", text: `課程 ${v.course_host} ${v.course_part}/6` }) : null, v.is_public ? el("span", { class: "pill good course-tag", text: "公開" }) : null, v.live_system ? el("span", { class: "pill brass course-tag", text: "交易系統直播" }) : null, v.trade_share ? el("span", { class: "pill brass course-tag", text: "交易系統分享" }) : null, v.title),
         el("div", { class: "t-sub", text: v.description || "尚未填寫簡介" }),
         v.hosts?.length && !v.course_host ? el("div", { class: "hosts", style: { marginTop: "6px" } }, ...v.hosts.map((h) => el("span", { class: "host", text: h }))) : null),
       el("td", { class: "num small", style: { whiteSpace: "nowrap" }, text: A.fmtDate(v.published_at) }),

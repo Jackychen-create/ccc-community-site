@@ -757,3 +757,7 @@ create table if not exists public.giveaway_entries (
   primary key (giveaway_id, discord_user_id)
 );
 alter table public.giveaway_entries enable row level security;
+
+-- v1.43.9：研究員網站分三個欄位。後台影片類型多一個「直播紀錄（交易系統）」= live_system = true（不放進直播紀錄（非交易系統）列表）
+--   原本的「交易分享」（trade_share）改名「交易系統分享」，欄位不變。兩個欄位先鎖起來（public/assets/js/shared/rules.js 的 SECTION_LOCKS）
+alter table public.videos add column if not exists live_system boolean not null default false;

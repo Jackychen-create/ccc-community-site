@@ -23,40 +23,40 @@ const errs = [];
     await login(p, "amy@example.com"); await p.waitForTimeout(900); await closeAll(p);
     const page = await p.textContent("#appView");
     check(`${name}：沒有「我的等級」、交易量、等級提醒`, (await p.locator("#volPanel").isHidden()) && (await p.locator("#accessBanner").isHidden()) && !page.includes("第二級") && !page.includes("交易量"));
-    check(`${name}：叫「直播紀錄」，沒有「直播留檔」「系統分享」`, page.includes("直播紀錄") && !page.includes("直播留檔") && !page.includes("系統分享"));
+    check(`${name}：叫「直播紀錄」，沒有「直播留檔」「系統分享」`, page.includes("直播紀錄") && !page.includes("直播留檔") && !/(?<!交易)系統分享/.test(page));
     check(`${name}：沒有連續打卡的火焰、沒有本週小目標（v1.37.7）`, (await p.locator("#streakChip").isHidden()) && (await p.locator("#questPanel").isHidden()));
     check(`${name}：左上角是金色 CCC° 標誌`, (await p.locator("#appView .brand img.brand-logo").count()) === 1);
     check(`${name}：沒有徽章（v1.37.2 收起來了）`, await p.locator("#badgePanel").isHidden());
     await p.click("#menuBtn");
     const menu = await p.textContent("#menuPanel");
-    check(`${name}：選單是「交易分享」、通知不提課程解鎖`, menu.includes("交易分享") && !menu.includes("系統分享") && !menu.includes("課程解鎖"));
+    check(`${name}：選單是「交易系統分享」（v1.43.9）、通知不提課程解鎖`, menu.includes("交易系統分享") && menu.includes("直播紀錄（交易系統）") && !/(?<!交易)系統分享/.test(menu) && !menu.includes("課程解鎖"));
     await p.keyboard.press("Escape");
     await p.evaluate(() => (location.hash = "#/course")); await p.waitForSelector("#courseView:not([hidden]) .empty-share");
-    check(`${name}：交易分享是空的，沒有解鎖日期、週數`, (await p.textContent("#courseView")).includes("還沒有交易分享") && !(await p.textContent("#courseView")).match(/解鎖|第 \d+ 週/));
+    check(`${name}：交易系統分享暫時未公開，沒有解鎖日期、週數`, (await p.textContent("#courseView")).includes("暫時未公開") && !(await p.textContent("#courseView")).match(/解鎖|第 \d+ 週/));
     await p.screenshot({ path: `output/shots/v37-share-empty-${name === "電腦" ? "desktop" : "mobile"}.png` });
     if (name === "手機") check("手機沒有橫向捲動", await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     await c.close();
   }
 
-  // 後台把一支影片改成「交易分享」→ 研究員的交易分享看得到、直播紀錄列表不見
+  // v1.43.9：後台把一支影片改成「交易系統分享」→ 直播紀錄列表不見；交易系統分享暫時未公開，研究員看不到
   {
     const [c, p] = await ctx({ width: 1280, height: 900 });
     await login(p, "boss@gmail.com");
     await p.goto(BASE + "/admin#videos"); await p.waitForSelector("#v-videos tr"); await p.waitForTimeout(600); await closeAll(p);
     await p.click("#v-videos tr:has-text('資金控管') .btn:has-text('編輯')");
-    await p.waitForSelector(".modal .chip:has-text('交易分享')");
-    const chips = (await p.locator(".modal .chips .chip").allTextContents()).slice(0, 3); // 後面是主講
-    check("後台類型：直播紀錄／交易分享／公開影片（一般影片沒有系統分享）", chips.join("|") === "直播紀錄|交易分享|公開影片（不用登入）", chips.join("|"));
-    await p.click(".modal .chip:has-text('交易分享')");
+    await p.waitForSelector(".modal .chip:has-text('交易系統分享')");
+    const chips = (await p.locator(".modal .chips .chip").allTextContents()).slice(0, 4); // 後面是主講
+    check("後台類型：三個欄位＋公開影片（一般影片沒有系統分享）", chips.join("|") === "直播紀錄（非交易系統）|直播紀錄（交易系統）|交易系統分享|公開影片（不用登入）", chips.join("|"));
+    await p.click(".modal .chip:has-text('交易系統分享')");
     await p.click(".modal .btn.primary:has-text('儲存')"); await p.waitForTimeout(600);
     await c.close();
     const [c2, m] = await ctx({ width: 1280, height: 900 });
     await login(m, "amy@example.com"); await m.waitForTimeout(800); await closeAll(m);
-    check("直播紀錄列表不放交易分享的影片", !(await m.textContent("#grid")).includes("資金控管"));
-    await m.evaluate(() => (location.hash = "#/course")); await m.waitForSelector("#courseList .course-row");
-    check("交易分享看得到、可以點進去看", (await m.textContent("#courseList")).includes("資金控管") && (await m.locator("#courseList a.course-row").count()) === 1);
-    await m.click("#courseList a.course-row"); await m.waitForSelector("#watchView:not([hidden])"); await m.waitForTimeout(500);
-    check("播放頁的返回是「交易分享」", (await m.textContent("#watchBack")).includes("交易分享"), await m.textContent("#watchBack"));
+    check("直播紀錄列表不放交易系統分享的影片", !(await m.textContent("#grid")).includes("資金控管"));
+    await m.evaluate(() => (location.hash = "#/course")); await m.waitForSelector("#courseView:not([hidden]) .section-hidden");
+    check("交易系統分享暫時未公開，研究員看不到影片", (await m.textContent("#courseList")).includes("暫時未公開") && !(await m.textContent("#courseList")).includes("資金控管"));
+    await m.evaluate(() => (location.hash = "#/system-live")); await m.waitForSelector("#courseView:not([hidden]) .section-hidden");
+    check("直播紀錄（交易系統）暫時未公開、導覽亮對", (await m.textContent("#courseView")).includes("直播紀錄（交易系統）") && (await m.getAttribute("#navSystemLive", "aria-current")) === "page");
     await m.screenshot({ path: "output/shots/v37-share-desktop.png" });
     await c2.close();
   }
