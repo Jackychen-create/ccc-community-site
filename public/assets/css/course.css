@@ -38,7 +38,9 @@
 .course-latest .grow { flex: 1; min-width: 0; }
 .course-latest .vtitle { font-size: 15px; margin-top: 2px; }
 .course-latest .dl { color: var(--amber); }
-@media (max-width: 1180px) { .topbar .ticker { display: none; } .topnav a { padding: 7px 8px; } } /* v1.43.9 三個欄位比較寬 */
+/* v1.43.11 左上只放 logo＋三個欄位，右上放搜尋、最新一場／累計、頭貼 */
+@media (max-width: 1320px) { .topbar .search { width: 200px; } }
+@media (max-width: 1180px) { .topbar .search { width: 40px; } .topbar .search .input { padding-left: 30px; color: transparent; } .topbar .search .input::placeholder { color: transparent; } .topbar .search:focus-within { width: 220px; } .topbar .search:focus-within .input { color: var(--ink); } .topnav a { padding: 7px 8px; } }
 .topbar .brand { flex-shrink: 0; }
 @media (max-width: 900px) { .topnav { display: none; } }
 @media (max-width: 720px) {
