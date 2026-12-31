@@ -33,5 +33,7 @@
   border: 1px solid var(--line-strong); font-family: var(--f-num); font-size: 16px; font-weight: 700; color: var(--amber); }
 
 .page { max-width: 1400px; margin: 0 auto; padding: 28px 28px 80px; }
+/* v1.43.13 列表類頁面跟上方一樣撐滿整個寬度，右邊不留空 */
+#listView, #notesView, #feedbackView, #courseView { max-width: none; }
 .page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
 .page-head p { margin-top: 6px; color: var(--ink-2); }
