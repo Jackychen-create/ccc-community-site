@@ -485,6 +485,26 @@ await test("說明裡的「藏起來的連結」會被拆開；別的伺服器�
   assert.match(other.body.data.content, /CCC 的 Discord 伺服器/);
 });
 
+await test("客服單頻道被手動刪掉 → 選類型時能馬上再開，不會卡住、也不用等 10 分鐘", async () => {
+  SUPPORT_COOLDOWN_MS.value = 10 * 60 * 1000;
+  const old = db.discord_tickets.find((x) => x.discord_user_id === EVE && x.kind === "support" && x.status === "open");
+  // 她前面自己關的那張算很久以前，這裡只看「頻道被刪」這張會不會害她被擋
+  for (const x of db.discord_tickets) if (x.discord_user_id === EVE && x.status === "closed") x.closed_at = "2026-01-01T00:00:00Z";
+  channels.delete(old.channel_id);
+  const r = await interact(topicSelect("other", member(EVE)));
+  assert.equal(r.body.type, 9, "要跳出表單，不能說已經有一張：" + (r.body.data.content || ""));
+  assert.equal(old.status, "closed"); assert.equal(old.closed_by, "頻道已經不在");
+  await interact(supportForm("other", "頻道不見了", "剛剛的頻道被刪掉了", member(EVE)));
+  const t = db.discord_tickets.find((x) => x.discord_user_id === EVE && x.kind === "support" && x.status === "open");
+  assert.ok(t && t.channel_id !== old.channel_id, "要開出新的一張");
+  // 填表單的途中才被刪掉，也一樣開得出來
+  channels.delete(t.channel_id);
+  await interact(supportForm("other", "又不見了", "填到一半頻道被刪掉", member(EVE)));
+  const t2 = db.discord_tickets.find((x) => x.discord_user_id === EVE && x.kind === "support" && x.status === "open");
+  assert.ok(t2 && t2.channel_id !== t.channel_id);
+  SUPPORT_COOLDOWN_MS.value = 0;
+});
+
 await test("客服身分組改了：開著的客服單頻道權限跟著換", async () => {
   const t = db.discord_tickets.find((x) => x.discord_user_id === EVE && x.kind === "support" && x.status === "open");
   const before = calls.length;

@@ -140,9 +140,11 @@ export function closedLogEmbed(t, { by, messages, closedAt = Date.now() }) {
 // 防洗版：同一個人關單後 10 分鐘內不能再開；整個伺服器同時最多 50 張開著的客服單
 export const SUPPORT_COOLDOWN_MS = { value: 10 * 60 * 1000 };
 export const SUPPORT_MAX_OPEN = 50;
+export const CHANNEL_GONE = "頻道已經不在";
 export async function supportBlocked(userId, now = Date.now()) {
-  const { data: mine } = await supabaseAdmin.from("discord_tickets").select("closed_at").eq("discord_user_id", userId).eq("kind", "support").eq("status", "closed").order("closed_at", { ascending: false }).limit(20);
-  const last = Math.max(0, ...(mine || []).map((r) => Date.parse(r.closed_at) || 0));
+  const { data: mine } = await supabaseAdmin.from("discord_tickets").select("closed_at, closed_by").eq("discord_user_id", userId).eq("kind", "support").eq("status", "closed").order("closed_at", { ascending: false }).limit(20);
+  // 頻道被手動刪掉、系統自己補記關單的不算，不然他馬上又被這 10 分鐘擋住
+  const last = Math.max(0, ...(mine || []).filter((r) => r.closed_by !== CHANNEL_GONE).map((r) => Date.parse(r.closed_at) || 0));
   if (now - last < SUPPORT_COOLDOWN_MS.value) return `你剛關掉一張客服單，請 ${Math.ceil((SUPPORT_COOLDOWN_MS.value - (now - last)) / 60000)} 分鐘後再開。急的話可以私訊管理員。`;
   const { data: open } = await supabaseAdmin.from("discord_tickets").select("channel_id").eq("kind", "support").eq("status", "open").limit(SUPPORT_MAX_OPEN);
   if ((open || []).length >= SUPPORT_MAX_OPEN) return "客服單現在太多了，請稍後再試，或私訊管理員。";
@@ -156,6 +158,13 @@ async function exists(id) {
   if (!id) return false;
   try { await getChannel(id); return true; } catch (e) { if (e.status === 404 || e.status === 403) return false; throw e; }
 }
+// 這個人現在真的還在的客服單。頻道被手動刪掉的，把那張單補記成關閉，讓他可以重開
+export async function liveSupportOf(userId) {
+  const t = await openSupportOf(userId);
+  if (!t || await exists(t.channel_id)) return t;
+  await supabaseAdmin.from("discord_tickets").update({ status: "closed", closed_at: new Date().toISOString(), closed_by: CHANNEL_GONE }).eq("channel_id", t.channel_id).eq("status", "open");
+  return null;
+}
 const safeName = (name) => `客服-${String(name || "研究員").replace(/[^\p{L}\p{N}_-]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "研究員"}`;
 
 async function ensureCategory(guildId, s) {
@@ -167,11 +176,8 @@ async function ensureCategory(guildId, s) {
 
 // 開客服單；已經有開著的就給那個
 export async function openSupport({ guildId, user, name, s, topic, subject, detail }) {
-  const existing = await openSupportOf(user.id);
-  if (existing) {
-    if (await exists(existing.channel_id)) return { channelId: existing.channel_id, created: false, ticket: existing };
-    await supabaseAdmin.from("discord_tickets").update({ status: "closed", closed_at: new Date().toISOString(), closed_by: "頻道已經不在" }).eq("channel_id", existing.channel_id);
-  }
+  const existing = await liveSupportOf(user.id);
+  if (existing) return { channelId: existing.channel_id, created: false, ticket: existing };
   const blocked = await supportBlocked(user.id);
   if (blocked) return { blocked };
   const staffRoleIds = s.staffRoleIds || [];
