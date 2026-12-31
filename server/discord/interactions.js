@@ -20,7 +20,7 @@ import {
 import { openTicket, ticketOf, closeTicket, personalCode } from "../lib/discord-ticket.js";
 import { JOIN_PREFIX as GIVEAWAY_JOIN, joinGiveaway } from "../lib/giveaway.js";
 import { WIKI_IDS, termReply, searchModal, searchReply, guideFor } from "../lib/discord-wiki.js";
-import { SUPPORT_TOPICS, supportModal, openSupport, openSupportOf, supportBlocked, claimSupport, claimedMessage, confirmCloseMessage, closeSupport } from "../lib/discord-support.js";
+import { SUPPORT_TOPICS, supportModal, openSupport, liveSupportOf, supportBlocked, claimSupport, claimedMessage, confirmCloseMessage, closeSupport } from "../lib/discord-support.js";
 
 const nameOf = (u) => u?.global_name || u?.username || "";
 const errText = (e) => String(e?.message || e).slice(0, 80);
@@ -248,7 +248,9 @@ export default route({
       if (id === "support_topic") {
         const topic = i.data?.values?.[0];
         if (!SUPPORT_TOPICS.some((t) => t.value === topic)) return res.status(200).json(reply("請重新選一次類型。"));
-        const open = await openSupportOf(user.id);
+        // 要在 3 秒內跳出表單：Discord 查太慢或出錯就先讓他填，送出時 openSupport 會再確認一次
+        const open = await Promise.race([liveSupportOf(user.id), new Promise((r) => setTimeout(r, 1500, null))])
+          .catch((e) => { console.error("support check failed", e?.message); return null; });
         if (open) return res.status(200).json(reply(`你已經有一張客服單了：<#${open.channel_id}>，直接在那裡說就可以。`));
         const blocked = await supportBlocked(user.id);
         if (blocked) return res.status(200).json(reply(blocked));
