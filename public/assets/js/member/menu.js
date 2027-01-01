@@ -29,7 +29,8 @@ export function renderMenu() {
     me?.volume?.paid && !me.isAdmin ? el("a", { href: "#/plans", role: "menuitem", onclick: () => toggleMenu(false) }, icon("ticket"), "我的方案", el("span", { class: "menu-state" + (me.volume.paid.sub ? " on" : ""), text: me.volume.paid.sub ? "月費會員" : "還沒訂閱" })) : null,
     el("a", { href: "#/system-live", role: "menuitem", onclick: () => toggleMenu(false) }, icon("play"), "直播紀錄（交易系統）", el("span", { class: "menu-state", text: "未公開" })),
     el("a", { href: "#/course", role: "menuitem", onclick: () => toggleMenu(false) }, icon("book"), "交易系統分享", el("span", { class: "menu-state", text: "未公開" })),
-    el("a", { href: "#/notes", role: "menuitem", onclick: () => toggleMenu(false) }, icon("note"), "我的筆記"),
+    el("a", { href: "#/notebook", role: "menuitem", onclick: () => toggleMenu(false) }, icon("edit"), "筆記本"),
+    el("a", { href: "#/notes", role: "menuitem", onclick: () => toggleMenu(false) }, icon("note"), "影片上的筆記"),
     el("a", { href: "#/feedback", role: "menuitem", onclick: () => toggleMenu(false) }, icon("chat"), "我的提問", me?.feedbackUnread ? el("span", { class: "menu-dot", "aria-label": "有新回覆" }) : null),
     me && me.notify !== null && !me.isAdmin
       ? el("button", { type: "button", role: "menuitemcheckbox", "aria-checked": String(!!me.notify), onclick: toggleNotify },

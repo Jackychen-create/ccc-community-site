@@ -150,7 +150,7 @@
 <div id="appView" hidden>
   <header class="topbar">
     <a class="brand" href="#/"><img class="brand-logo" src="/start/logo-mark.png" alt="CCC° 交易實驗室" width="39" height="32"></a>
-    <nav class="topnav" aria-label="主選單"><a href="#/" id="navList">直播紀錄（非交易系統）</a><a href="#/system-live" id="navSystemLive"><svg class="nav-lock" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>直播紀錄（交易系統）</a><a href="#/course" id="navCourse"><svg class="nav-lock" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>交易系統分享</a></nav>
+    <nav class="topnav" aria-label="主選單"><a href="#/" id="navList">直播紀錄（非交易系統）</a><a href="#/system-live" id="navSystemLive"><svg class="nav-lock" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>直播紀錄（交易系統）</a><a href="#/course" id="navCourse"><svg class="nav-lock" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>交易系統分享</a><a href="#/notebook" id="navNotebook">筆記本</a></nav>
     <span class="spacer"></span>
     <label class="search" id="searchBox">
       <span class="sr-only">搜尋影片</span>
@@ -210,6 +210,24 @@
       <div class="panel-head"><h1>我的筆記 <span class="count" id="notesCount"></span></h1></div>
       <div id="notesAll"></div>
     </section>
+  </main>
+
+  <!-- v1.43.14 筆記本 -->
+  <main id="notebookView" class="page nb" hidden>
+    <div class="nb-wrap">
+      <aside class="nb-side">
+        <h1 class="nb-h">筆記本</h1>
+        <button class="btn primary nb-new" id="nbNew" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>新筆記</button>
+        <p class="nb-label small muted">資料夾</p>
+        <div class="nb-folders" id="nbFolders"></div>
+        <a class="nb-video-notes small" href="#/notes">看影片時記的時間點筆記 ›</a>
+      </aside>
+      <section class="nb-mid">
+        <label class="nb-search"><span class="sr-only">搜尋筆記</span><input class="input" id="nbSearch" type="search" placeholder="搜尋筆記" autocomplete="off"></label>
+        <div class="nb-list" id="nbList"></div>
+      </section>
+      <section class="nb-editor" id="nbEditor"></section>
+    </div>
   </main>
 
   <main id="feedbackView" class="page" hidden>

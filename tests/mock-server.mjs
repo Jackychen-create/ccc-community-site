@@ -89,6 +89,11 @@ const members = [
   { user_id: users["banned@example.com"].id, email: "banned@example.com", invite_code: "HW3N-8RTE", banned: true, created_at: new Date(Date.now() - 9 * 86400e3).toISOString(), last_sign_in_at: null, watched_count: 0 },
 ];
 const r2 = new Map();
+// v1.43.14 筆記本
+const notebook = [
+  { id: 1, user_id: users["amy@example.com"].id, folder: "直播筆記", title: "NQ 開盤區間", body: "<p>先等 30 分鐘，再畫高低點。</p><ul><li>假突破：量沒放大就不要追</li><li>停損放區間另一側</li></ul>", body_text: "先等 30 分鐘，再畫高低點。\n假突破：量沒放大就不要追\n停損放區間另一側", created_at: "2026-12-24T10:00:00Z", updated_at: "2026-12-24T10:00:00Z" },
+];
+let notebookId = 2;
 const mpUploads = new Map(); // 分段上傳：uploadId → { key, type, parts: Map(段號 → 大小) }
 const notes = [{ id: 1, user_id: users["amy@example.com"].id, video_id: 5, t: 25, body: "開盤區間：先等 30 分鐘再畫高低點", created_at: new Date().toISOString() }];
 let noteId = 2;
@@ -310,13 +315,13 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === "PUT") {
       const buf = await readBody(req);
-      r2.set(p.slice(4), { size: buf.length, type: req.headers["content-type"] });
+      r2.set(p.slice(4), { size: buf.length, type: req.headers["content-type"], buf });
       return send(res, 200);
     }
     const f = r2.get(p.slice(4));
     if (!f) return send(res, 404);
     res.writeHead(200, { "Content-Type": f.type });
-    return res.end();
+    return res.end(f.buf || undefined);
   }
 
   // ── 測試用字型（取代 Google Fonts，因為測試環境連不到外網）──
@@ -471,7 +476,7 @@ const server = http.createServer(async (req, res) => {
     // 三級制度：網站內容要第二級；個人資料、提問、徽章每一級都可以
     const ts = mrow ? tierM(mrow) : null;
     // 第一級：系統分享（每位主講第 1 份）、播放、進度、筆記也可以（詳細的在各自的地方檢查）
-    const t1ok = ts && ts.tier >= 1 && (["/api/course", "/api/progress", "/api/notes"].includes(p) || (p === "/api/videos" && url.searchParams.has("id")));
+    const t1ok = ts && ts.tier >= 1 && (["/api/course", "/api/progress", "/api/notes", "/api/notebook"].includes(p) || (p === "/api/videos" && url.searchParams.has("id")));
     if (ts && ts.tier < 2 && !t1ok && !["/api/me", "/api/exchange-link", "/api/feedback", "/api/report", "/api/badges", "/api/oneonone", "/api/quests", "/api/share", "/api/discord-link", "/api/pay"].includes(p)) return send(res, 403, { error: `這個內容要第二級（這一輪 ${tierRuleText(2)}）`, code: "tier", tier: ts.tier });
     // 連結 Discord（假的：__test/discord-token 開一次性連結）
     if (p === "/api/discord-link") {
@@ -582,6 +587,44 @@ const server = http.createServer(async (req, res) => {
       if (req.method === "DELETE") {
         const i = notes.findIndex((n) => n.id === Number(url.searchParams.get("id")) && n.user_id === u.id);
         if (i >= 0) notes.splice(i, 1);
+        return send(res, 200, { ok: true });
+      }
+    }
+    // v1.43.14 筆記本（圖片傳到假的 /r2/）
+    if (p === "/api/notebook") {
+      const id = url.searchParams.has("id") ? Number(url.searchParams.get("id")) : null;
+      const outN = (n) => ({ id: n.id, folder: n.folder, title: n.title, snippet: n.body_text.slice(0, 120), text: n.body_text.slice(0, 5000), created_at: n.created_at, updated_at: n.updated_at });
+      const signed = (html) => String(html).replace(/data-key="([^"]+)"/g, (a, k) => `data-key="${k}" src="/r2/${k}"`);
+      const clean = (html) => String(html || "").replace(/<(script|style|iframe)[\s\S]*?<\/\1>/gi, "").replace(/<img[^>]*data-key="([^"]+)"[^>]*>/gi, '<img data-key="$1">').replace(/ (on\w+|src|style|href)="[^"]*"/gi, "");
+      const text = (html) => String(html).replace(/<(br|\/p|\/div|\/li)[^>]*>/gi, "\n").replace(/<[^>]+>/g, "").trim();
+      const n = id !== null ? notebook.find((x) => x.id === id && x.user_id === u.id) : null;
+      if (req.method === "GET") {
+        if (id !== null) return n ? send(res, 200, { note: { ...outN(n), body: signed(n.body) } }) : send(res, 404, { error: "找不到這則筆記" });
+        return send(res, 200, { notes: notebook.filter((x) => x.user_id === u.id).sort((a, b) => b.updated_at.localeCompare(a.updated_at)).map(outN) });
+      }
+      if (req.method === "POST" && url.searchParams.has("image")) {
+        if (!/^image\/(jpeg|png|webp|gif)$/.test(body.contentType || "")) return send(res, 400, { error: "只能放 JPG、PNG、WebP、GIF 圖片" });
+        if (!(body.size > 0 && body.size <= 8 * 1024 * 1024)) return send(res, 400, { error: "圖片太大了（最大 8 MB）" });
+        const key = `notebook/${u.id}/2027/01/${Math.random().toString(16).slice(2, 14).padEnd(12, "0")}.${body.contentType.split("/")[1].replace("jpeg", "jpg")}`;
+        return send(res, 200, { key, url: `/r2/${key}`, src: `/r2/${key}` });
+      }
+      if (req.method === "POST") {
+        const now = new Date().toISOString();
+        const x = { id: notebookId++, user_id: u.id, folder: String(body.folder || "").trim().slice(0, 30), title: String(body.title || "").trim().slice(0, 120), body: "", body_text: "", created_at: now, updated_at: now };
+        notebook.push(x);
+        return send(res, 200, { note: { ...outN(x), body: "" } });
+      }
+      if (req.method === "PATCH") {
+        if (!n) return send(res, 404, { error: "找不到這則筆記" });
+        if (body.folder !== undefined) n.folder = String(body.folder).trim().slice(0, 30);
+        if (body.title !== undefined) n.title = String(body.title).trim().slice(0, 120);
+        if (body.body !== undefined) { n.body = clean(body.body); n.body_text = text(n.body); }
+        n.updated_at = new Date().toISOString();
+        return send(res, 200, { note: outN(n) });
+      }
+      if (req.method === "DELETE") {
+        const i = notebook.findIndex((x) => x.id === id && x.user_id === u.id);
+        if (i >= 0) notebook.splice(i, 1);
         return send(res, 200, { ok: true });
       }
     }

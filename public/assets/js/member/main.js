@@ -3,6 +3,7 @@
 //   #/            直播紀錄列表   list.js
 //   #/v/:id?t=秒  播放頁         watch.js（章節 chapters.js、筆記 notes.js）
 //   #/course      交易系統分享   course.js
+//   #/notebook    筆記本         notebook.js（v1.43.14）
 //   #/system-live 直播紀錄（交易系統）course.js（v1.43.9，先鎖起來）
 //   #/notes       我的筆記       notes.js
 //   #/feedback    我的提問       feedback.js
@@ -23,6 +24,7 @@ import { locked, openLocked } from "./locked.js";
 import { openWatch } from "./watch.js";
 import { openCourse, openSystemLive } from "./course.js";
 import { openNotes } from "./notes.js";
+import { openNotebook } from "./notebook.js";
 import { openFeedback } from "./feedback.js";
 import { finishLink, finishOAuth, openDiscordLink } from "./discord-link.js";
 import { isPaidMember, openPlans } from "./plans.js";
@@ -65,6 +67,7 @@ function route() {
     if (location.hash === "#/course") return openCourse();
     if (location.hash === "#/system-live") return openSystemLive();
     if (location.hash === "#/notes") return openNotes();
+    if (location.hash === "#/notebook") return openNotebook();
     if (location.hash === "#/feedback") return openFeedback();
     return state.me.volume.paid.sub ? openList() : openPlans();
   }
@@ -75,11 +78,13 @@ function route() {
     if (t1 && location.hash === "#/course") return openCourse();
     if (location.hash === "#/system-live") return openSystemLive();
     if (t1 && location.hash === "#/notes") return openNotes();
+    if (t1 && location.hash === "#/notebook") return openNotebook();
     if (location.hash === "#/feedback") return openFeedback();
     return openLocked();
   }
   if (m) openWatch(Number(m[1]), { t: m[2] !== undefined ? Number(m[2]) : null });
   else if (location.hash === "#/notes") openNotes();
+  else if (location.hash === "#/notebook") openNotebook();
   else if (location.hash === "#/course") openCourse();
   else if (location.hash === "#/system-live") openSystemLive();
   else if (location.hash === "#/feedback") openFeedback();

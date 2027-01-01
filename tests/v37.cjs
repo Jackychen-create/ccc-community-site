@@ -60,6 +60,27 @@ const errs = [];
     await m.screenshot({ path: "output/shots/v37-share-desktop.png" });
     await c2.close();
   }
+  // v1.43.14 筆記本：上方有「筆記本」、開新筆記、打字自動存、放圖片、重新整理還在
+  {
+    const [c, m] = await ctx({ width: 1280, height: 900 });
+    await login(m, "amy@example.com"); await m.waitForTimeout(600); await closeAll(m);
+    await m.click("#navNotebook"); await m.waitForSelector("#notebookView:not([hidden]) .nb-item");
+    check("筆記本：導覽亮對、看得到舊筆記", (await m.getAttribute("#navNotebook", "aria-current")) === "page" && (await m.textContent("#nbList")).includes("NQ 開盤區間"));
+    await m.click("#nbNew"); await m.waitForSelector(".nb-title");
+    await m.fill(".nb-title", "我的進場檢查表");
+    await m.click("#nbBody"); await m.keyboard.type("1. 趨勢方向");
+    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
+    await m.setInputFiles(".nb-tools input[type=file]", { name: "a.png", mimeType: "image/png", buffer: png });
+    await m.waitForSelector("#nbBody img[data-key]"); await m.waitForTimeout(1500);
+    check("筆記本：自動儲存", (await m.textContent("#nbStatus")).includes("已自動儲存"), await m.textContent("#nbStatus"));
+    await m.reload(); await m.waitForSelector("#notebookView:not([hidden]) .nb-item"); await closeAll(m);
+    await m.click(".nb-item:has-text('我的進場檢查表')"); await m.waitForSelector("#nbBody img[data-key]");
+    check("筆記本：重新整理後標題、內文、圖片都在", (await m.inputValue(".nb-title")) === "我的進場檢查表" && (await m.textContent("#nbBody")).includes("趨勢方向"));
+    await m.fill("#nbSearch", "檢查表");
+    check("筆記本：搜尋", (await m.locator(".nb-item").count()) === 1);
+    await m.screenshot({ path: "output/shots/v37-notebook.png" });
+    await c.close();
+  }
   check("沒有頁面錯誤", !errs.length, errs.join(" | "));
   console.log(out.join("\n")); await b.close();
 })().catch((e) => { console.log(out.join("\n")); console.log("TEST CRASHED:", e.message); process.exit(1); });

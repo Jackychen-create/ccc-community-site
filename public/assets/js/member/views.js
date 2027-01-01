@@ -29,7 +29,7 @@ export function handleErr(e, fallback) {
 }
 
 // ── 分頁 ──
-const PAGES = ["listView", "watchView", "notesView", "courseView", "feedbackView"];
+const PAGES = ["listView", "watchView", "notesView", "courseView", "feedbackView", "notebookView"];
 const leaveHooks = [];
 // 離開目前分頁前要做的事（例如播放頁存進度、停止播放）
 export function onLeavePage(fn) {
@@ -50,7 +50,7 @@ export function showPage(id, { nav = null, search = false, title = SITE, scrollT
 }
 
 // v1.43.9：三個欄位 list（直播紀錄（非交易系統））、system（直播紀錄（交易系統））、course（交易系統分享）
-const NAV_IDS = { list: "#navList", system: "#navSystemLive", course: "#navCourse" };
+const NAV_IDS = { list: "#navList", system: "#navSystemLive", course: "#navCourse", notebook: "#navNotebook" };
 export function setNav(which) {
   for (const [k, sel] of Object.entries(NAV_IDS)) {
     const a = $(sel);
