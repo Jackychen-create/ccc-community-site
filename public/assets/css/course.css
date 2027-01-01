@@ -68,3 +68,24 @@
 .tut-loading.portrait { aspect-ratio: auto; height: min(60vh, 420px); }
 .tut-loading .usage { width: 200px; }
 .course-row .cpart { white-space: nowrap; }
+
+/* v1.43.15 筆記本欄位跟左邊三個不一樣：金色細框、筆的圖示、字上有一道光定時掃過 */
+.topnav a.nav-nb {
+  position: relative; display: inline-flex; align-items: center; gap: 6px; margin-left: 6px;
+  color: var(--gold, #D9B26A); border: 1px solid color-mix(in srgb, var(--gold, #D9B26A) 55%, transparent);
+  border-radius: 999px; padding: 6px 14px; background: color-mix(in srgb, var(--gold, #D9B26A) 8%, transparent);
+  transition: background .2s, border-color .2s, color .2s;
+}
+.topnav a.nav-nb:hover { color: #f3dca8; background: color-mix(in srgb, var(--gold, #D9B26A) 16%, transparent); border-color: var(--gold, #D9B26A); }
+.topnav a.nav-nb[aria-current="page"] { color: #111; background: linear-gradient(135deg, #f3dca8, var(--gold, #D9B26A)); border-color: transparent; box-shadow: none; border-radius: 999px; }
+.nav-nb-t {
+  background: linear-gradient(100deg, currentColor 0 40%, #fff7e0 50%, currentColor 60% 100%);
+  background-size: 250% 100%; background-position: 100% 0;
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  animation: nbShine 4.5s ease-in-out infinite;
+}
+.nav-nb-i { animation: nbWrite 4.5s ease-in-out infinite; transform-origin: 20% 80%; }
+@keyframes nbShine { 0%, 55% { background-position: 100% 0; } 85%, 100% { background-position: 0 0; } }
+@keyframes nbWrite { 0%, 55%, 100% { transform: rotate(0); } 62% { transform: rotate(-14deg); } 70% { transform: rotate(8deg); } 78% { transform: rotate(-4deg); } }
+@media (prefers-reduced-motion: reduce) { .nav-nb-t, .nav-nb-i { animation: none; } }
+html:not([data-theme]) .topnav a.nav-nb[aria-current="page"] { color: #111; }
