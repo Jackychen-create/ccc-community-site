@@ -761,3 +761,17 @@ alter table public.giveaway_entries enable row level security;
 -- v1.43.9：研究員網站分三個欄位。後台影片類型多一個「直播紀錄（交易系統）」= live_system = true（不放進直播紀錄（非交易系統）列表）
 --   原本的「交易分享」（trade_share）改名「交易系統分享」，欄位不變。兩個欄位先鎖起來（public/assets/js/shared/rules.js 的 SECTION_LOCKS）
 alter table public.videos add column if not exists live_system boolean not null default false;
+
+-- v1.43.14：筆記本（研究員自己的筆記，分資料夾、可以放圖片；圖片存在 R2 的 notebook/<user_id>/，body 裡只存 data-key）
+create table if not exists public.notebook_notes (
+  id          bigint generated always as identity primary key,
+  user_id     uuid   not null references auth.users(id) on delete cascade,
+  folder      text   not null default '' check (char_length(folder) <= 30),
+  title       text   not null default '' check (char_length(title) <= 120),
+  body        text   not null default '',
+  body_text   text   not null default '',
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+create index if not exists notebook_notes_user_idx on public.notebook_notes(user_id, updated_at desc);
+alter table public.notebook_notes enable row level security;

@@ -20,6 +20,7 @@ import publicMarket from "../../server/public-market.js";
 import publicStats from "../../server/public-stats.js";
 import discordRebrand from "../../server/discord-rebrand.js";
 import notes from "../../server/notes.js";
+import notebook from "../../server/notebook.js";
 import course from "../../server/course.js";
 import feedback from "../../server/feedback.js";
 import report from "../../server/report.js";
@@ -80,6 +81,7 @@ const ROUTES = {
   "public-stats": publicStats,
   "discord-rebrand": discordRebrand,
   "notes": notes,
+  "notebook": notebook,
   "course": course,
   "feedback": feedback,
   "report": report,
