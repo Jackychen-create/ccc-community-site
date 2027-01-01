@@ -69,23 +69,29 @@
 .tut-loading .usage { width: 200px; }
 .course-row .cpart { white-space: nowrap; }
 
-/* v1.43.15 筆記本欄位跟左邊三個不一樣：金色細框、筆的圖示、字上有一道光定時掃過 */
-.topnav a.nav-nb {
-  position: relative; display: inline-flex; align-items: center; gap: 6px; margin-left: 6px;
-  color: var(--gold, #D9B26A); border: 1px solid color-mix(in srgb, var(--gold, #D9B26A) 55%, transparent);
-  border-radius: 3px; padding: 6px 14px; background: color-mix(in srgb, var(--gold, #D9B26A) 8%, transparent);
-  transition: background .2s, border-color .2s, color .2s;
+/* v1.43.17 筆記本放右上角：長方形金屬邊框（拉絲金，一道光沿著邊框跑）、金屬字、筆的圖示 */
+.nav-nb {
+  --metal: linear-gradient(120deg, #6f5322 0%, #d9b26a 18%, #fff3cf 30%, #b38a45 44%, #7a5a26 56%, #f4dca2 70%, #a57e3c 84%, #fbe8bb 100%);
+  position: relative; display: inline-flex; align-items: center; gap: 7px; flex-shrink: 0;
+  padding: 7px 15px; border: 1.5px solid transparent; border-radius: 3px;
+  background: linear-gradient(180deg, #17140e, #0b0a08) padding-box, var(--metal) border-box;
+  background-size: 100% 100%, 300% 100%; animation: nbEdge 6s linear infinite;
+  box-shadow: inset 0 1px 0 rgba(255, 240, 200, .18), 0 1px 0 rgba(0, 0, 0, .6);
+  color: #e9cf9c; font-size: 14.5px; font-weight: 600; letter-spacing: .04em; text-decoration: none; white-space: nowrap;
+  transition: transform .15s, box-shadow .2s;
 }
-.topnav a.nav-nb:hover { color: #f3dca8; background: color-mix(in srgb, var(--gold, #D9B26A) 16%, transparent); border-color: var(--gold, #D9B26A); }
-.topnav a.nav-nb[aria-current="page"] { color: #111; background: linear-gradient(135deg, #f3dca8, var(--gold, #D9B26A)); border-color: transparent; box-shadow: none; border-radius: 3px; }
+.nav-nb:hover { transform: translateY(-1px); box-shadow: inset 0 1px 0 rgba(255, 240, 200, .28), 0 4px 14px rgba(217, 178, 106, .18); }
+.nav-nb[aria-current="page"] { background: linear-gradient(180deg, #f6e3b0, #c99b4f) padding-box, var(--metal) border-box; background-size: 100% 100%, 300% 100%; color: #1a1408; }
 .nav-nb-t {
-  background: linear-gradient(100deg, currentColor 0 40%, #fff7e0 50%, currentColor 60% 100%);
-  background-size: 250% 100%; background-position: 100% 0;
-  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  background: linear-gradient(100deg, #c99b4f 0%, #fff3cf 35%, #d9b26a 50%, #fff8e4 62%, #b38a45 100%);
+  background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
   animation: nbShine 4.5s ease-in-out infinite;
 }
-.nav-nb-i { animation: nbWrite 4.5s ease-in-out infinite; transform-origin: 20% 80%; }
-@keyframes nbShine { 0%, 55% { background-position: 100% 0; } 85%, 100% { background-position: 0 0; } }
+.nav-nb[aria-current="page"] .nav-nb-t { background: none; -webkit-text-fill-color: #1a1408; animation: none; }
+.nav-nb-i { color: #f1d699; animation: nbWrite 4.5s ease-in-out infinite; transform-origin: 20% 80%; }
+.nav-nb[aria-current="page"] .nav-nb-i { color: #1a1408; }
+@keyframes nbEdge { from { background-position: 0 0, 0% 0; } to { background-position: 0 0, 300% 0; } }
+@keyframes nbShine { 0%, 50% { background-position: 100% 0; } 85%, 100% { background-position: 0 0; } }
 @keyframes nbWrite { 0%, 55%, 100% { transform: rotate(0); } 62% { transform: rotate(-14deg); } 70% { transform: rotate(8deg); } 78% { transform: rotate(-4deg); } }
-@media (prefers-reduced-motion: reduce) { .nav-nb-t, .nav-nb-i { animation: none; } }
-html:not([data-theme]) .topnav a.nav-nb[aria-current="page"] { color: #111; }
+@media (prefers-reduced-motion: reduce) { .nav-nb, .nav-nb-t, .nav-nb-i { animation: none; } }
+@media (max-width: 900px) { .nav-nb { padding: 6px 11px; font-size: 14px; } }
